@@ -1,0 +1,95 @@
+# ModelMeter
+
+**ModelMeter by Meterline** — a free web app that shows a team what
+their LLM workload costs today and what they could save by downgrading
+models, using prompt caching, batch pricing, and routing easy requests
+to small models.
+**Who it's for:** engineers and founders paying LLM API bills who picked
+a model at launch and never revisited the choice.
+
+Akshat chose the name **ModelMeter** over alternatives such as
+BillTrim and TokenTally: it keeps the Meterline brand connection
+("Meter" echoes the parent company that sells committed-use capacity)
+while naming the job the tool does — metering model spend. It also
+reads clearly in a tweet, a Hacker News title, and a share preview.
+
+**Live URL:** _to be added on deploy (Day 5)_ · **Demo video:** _Day 6_
+
+## Status
+
+Day 1 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
+Next.js + TypeScript scaffold, verified pricing catalogue for six
+providers, deterministic cost-engine core (current cost + model
+downgrade), tests, CI. The workload form, plain-English intake,
+remaining savings levers, lead capture and shareable reports land over
+the next four days — see BUILD_LOG.md.
+
+## Quick start
+
+```bash
+npm install --legacy-peer-deps   # peer-dep conflict in the current Next/eslint set
+npm run dev                      # http://localhost:3000
+npm test                         # Vitest unit tests for the cost engine
+npm run lint && npm run typecheck
+npm run build
+```
+
+Deploy: import the repo into Vercel (framework preset Next.js, root
+directory `.`), set the environment variables below, deploy. No
+secrets are needed for the Day 1 build.
+
+## Environment variables
+
+None required yet. Planned (Day 4–5), server-side only, never in the
+client bundle:
+
+| Variable | Purpose |
+|---|---|
+| `LLM_API_KEY` | Plain-English workload intake (server route only) |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage |
+| `RESEND_API_KEY` | Transactional email with the report link |
+
+## How it works
+
+- `src/lib/pricing.ts` — published list prices per 1M tokens for
+  OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, and open-weight
+  models hosted on Together AI. Every figure traces to
+  PRICING_SOURCES.md.
+- `src/lib/cost-engine.ts` — deterministic arithmetic only. An LLM is
+  used in exactly one place (turning a plain-English workload
+  description into structured lines, Day 4); cost calculation and
+  recommendations are plain code so they can be audited and tested.
+- `src/lib/types.ts` — workload lines, task types, quality tiers.
+
+## Decisions
+
+(Five trade-offs with reasoning land here on Day 6, per the brief.
+Early ones: Next.js for server routes + dynamic OG images in one
+deployable; TypeScript because pricing/tier data is exactly the kind
+of shape that silently rots without types; Together AI for the
+open-weight slot, using its current serverless lineup (Kimi K3,
+Kimi K3.1 Pro, GLM-5.3-Flash).)
+
+Product decisions by Akshat (2026-12-21, after reviewing the Day 1
+cost-engine walkthrough):
+
+- **Name: ModelMeter** (by Meterline), chosen over BillTrim,
+  TokenTally and similar — it keeps the Meterline brand connection
+  while naming the job: metering model spend.
+- **Quality tiers approved as-is:** classification/summarisation may
+  downgrade to tier 1, chat/code/RAG need tier 2, agentic needs
+  tier 3; "must stay frontier" forces tier 3 and "cheapest that
+  works" drops one tier (floor 1).
+- **Show both provider options, let the user choose:** results
+  present (a) the cheapest responsible model overall, which may mean
+  switching provider, and (b) the cheapest responsible model within
+  the user's current provider, with the difference shown — quality
+  tier (accuracy proxy), monthly cost, and the savings given up by
+  staying. Switching providers has a real migration cost (new API
+  keys, SDK and prompt re-validation, new billing and rate limits),
+  so recommending only the cross-provider winner would overstate
+  achievable savings for teams that cannot or will not migrate.
+  Implemented in the engine as `downgrade` +
+  `sameProviderAlternative` (with explicit extra-cost / savings-
+  shortfall fields); the results UI presents both from Day 2–3.
+  Full architecture write-up lands in ARCHITECTURE.md on Day 6.
