@@ -7,8 +7,7 @@ to small models.
 **Who it's for:** engineers and founders paying LLM API bills who picked
 a model at launch and never revisited the choice.
 
-Akshat chose the name **ModelMeter** over alternatives such as
-BillTrim and TokenTally: it keeps the Meterline brand connection
+I chose the name **ModelMeter** because it keeps the Meterline brand connection
 ("Meter" echoes the parent company that sells committed-use capacity)
 while naming the job the tool does — metering model spend. It also
 reads clearly in a tweet, a Hacker News title, and a share preview.
@@ -73,8 +72,7 @@ Kimi K3.1 Pro, GLM-5.3-Flash).)
 Product decisions by Akshat (2026-12-21, after reviewing the Day 1
 cost-engine walkthrough):
 
-- **Name: ModelMeter** (by Meterline), chosen over BillTrim,
-  TokenTally and similar — it keeps the Meterline brand connection
+- **Name: ModelMeter** (by Meterline) it keeps the Meterline brand connection
   while naming the job: metering model spend.
 - **Quality tiers approved as-is:** classification/summarisation may
   downgrade to tier 1, chat/code/RAG need tier 2, agentic needs
