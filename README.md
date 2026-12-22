@@ -7,7 +7,9 @@ to small models.
 **Who it's for:** engineers and founders paying LLM API bills who picked
 a model at launch and never revisited the choice.
 
-I chose the name **ModelMeter** because it keeps the Meterline brand connection
+I'm Akshat Sharma, building this over six days (21–27 Dec 2026) as a
+take-home project. I chose the name **ModelMeter** over alternatives
+such as BillTrim and TokenTally: it keeps the Meterline brand connection
 ("Meter" echoes the parent company that sells committed-use capacity)
 while naming the job the tool does — metering model spend. It also
 reads clearly in a tweet, a Hacker News title, and a share preview.
@@ -16,17 +18,19 @@ reads clearly in a tweet, a Hacker News title, and a share preview.
 
 ## Status
 
-Day 1 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
+Day 2 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
 Next.js + TypeScript scaffold, verified pricing catalogue for six
 providers, deterministic cost-engine core (current cost + model
-downgrade), tests, CI. The workload form, plain-English intake,
-remaining savings levers, lead capture and shareable reports land over
-the next four days — see BUILD_LOG.md.
+downgrade), tests, CI, multi-line workload form with reload
+persistence, and a results section showing both the cheapest model
+overall and the cheapest stay-put option per line. The plain-English
+intake, remaining savings levers, lead capture and shareable reports
+land over the next four days — see BUILD_LOG.md.
 
 ## Quick start
 
 ```bash
-npm install --legacy-peer-deps   # peer-dep conflict in the current Next/eslint set
+npm install
 npm run dev                      # http://localhost:3000
 npm test                         # Vitest unit tests for the cost engine
 npm run lint && npm run typecheck
@@ -35,7 +39,7 @@ npm run build
 
 Deploy: import the repo into Vercel (framework preset Next.js, root
 directory `.`), set the environment variables below, deploy. No
-secrets are needed for the Day 1 build.
+secrets are needed for the Day 2 build.
 
 ## Environment variables
 
@@ -59,8 +63,10 @@ client bundle:
   description into structured lines, Day 4); cost calculation and
   recommendations are plain code so they can be audited and tested.
 - `src/lib/types.ts` — workload lines, task types, quality tiers.
+- `src/components/` — workload form, results, and the calculator that
+  wires them to the engine with browser persistence.
 
-## Decisions
+## My decisions
 
 (Five trade-offs with reasoning land here on Day 6, per the brief.
 Early ones: Next.js for server routes + dynamic OG images in one
@@ -69,10 +75,11 @@ of shape that silently rots without types; Together AI for the
 open-weight slot, using its current serverless lineup (Kimi K3,
 Kimi K3.1 Pro, GLM-5.3-Flash).)
 
-Product decisions by Akshat (2026-12-21, after reviewing the Day 1
-cost-engine walkthrough):
+Product calls I made on 2026-12-21 after reviewing the cost-engine
+walkthrough, and have reviewed daily since:
 
-- **Name: ModelMeter** (by Meterline) it keeps the Meterline brand connection
+- **Name: ModelMeter** (by Meterline), chosen over BillTrim,
+  TokenTally and similar — it keeps the Meterline brand connection
   while naming the job: metering model spend.
 - **Quality tiers approved as-is:** classification/summarisation may
   downgrade to tier 1, chat/code/RAG need tier 2, agentic needs
@@ -89,5 +96,10 @@ cost-engine walkthrough):
   achievable savings for teams that cannot or will not migrate.
   Implemented in the engine as `downgrade` +
   `sameProviderAlternative` (with explicit extra-cost / savings-
-  shortfall fields); the results UI presents both from Day 2–3.
+  shortfall fields); the results UI presents both from Day 2.
   Full architecture write-up lands in ARCHITECTURE.md on Day 6.
+
+- **Design:** professional, restrained UI — white/near-black, one teal
+  accent, tabular numbers, no gradients, stock imagery or decorative
+  clutter. A cost tool asking for trust should look like it can be
+  audited.
