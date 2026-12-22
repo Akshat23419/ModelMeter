@@ -78,15 +78,41 @@ function clamp01(value: number, field: string): number {
   return value;
 }
 
+const TASK_TYPES: TaskType[] = [
+  "chat",
+  "classification-extraction",
+  "summarisation",
+  "code-generation",
+  "rag-qa",
+  "agentic",
+];
+const QUALITY_REQUIREMENTS: QualityRequirement[] = [
+  "must-stay-frontier",
+  "good-enough",
+  "cheapest-that-works",
+];
+// Generous sanity caps: far above any real workload, low enough that
+// cost arithmetic can never overflow to Infinity in the UI.
+const MAX_REQUESTS_PER_MONTH = 10_000_000_000;
+const MAX_AVG_TOKENS = 10_000_000;
+
 export function validateLine(line: WorkloadLine): void {
   getModel(line.currentModelId); // throws on unknown model
-  for (const [field, value] of [
-    ["requestsPerMonth", line.requestsPerMonth],
-    ["avgInputTokens", line.avgInputTokens],
-    ["avgOutputTokens", line.avgOutputTokens],
+  if (!TASK_TYPES.includes(line.taskType)) {
+    throw new Error(`Unknown task type: ${line.taskType}`);
+  }
+  if (!QUALITY_REQUIREMENTS.includes(line.qualityRequirement)) {
+    throw new Error(`Unknown quality requirement: ${line.qualityRequirement}`);
+  }
+  for (const [field, value, max] of [
+    ["requestsPerMonth", line.requestsPerMonth, MAX_REQUESTS_PER_MONTH],
+    ["avgInputTokens", line.avgInputTokens, MAX_AVG_TOKENS],
+    ["avgOutputTokens", line.avgOutputTokens, MAX_AVG_TOKENS],
   ] as const) {
-    if (!Number.isFinite(value) || value < 0) {
-      throw new Error(`${field} must be a finite number >= 0, got ${value}`);
+    if (!Number.isFinite(value) || value < 0 || value > max) {
+      throw new Error(
+        `${field} must be a finite number between 0 and ${max}, got ${value}`,
+      );
     }
   }
   clamp01(line.repeatedPrefixShare, "repeatedPrefixShare");
