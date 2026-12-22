@@ -1,0 +1,278 @@
+"use client";
+
+import { MODELS, PROVIDER_LABELS } from "@/lib/pricing";
+import type {
+  ProviderId,
+  QualityRequirement,
+  TaskType,
+  WorkloadLine,
+} from "@/lib/types";
+
+const TASK_LABELS: Record<TaskType, string> = {
+  chat: "Chat / support",
+  "classification-extraction": "Classification / extraction",
+  summarisation: "Summarisation",
+  "code-generation": "Code generation",
+  "rag-qa": "RAG / Q&A",
+  agentic: "Agentic / multi-step",
+};
+
+const QUALITY_LABELS: Record<QualityRequirement, string> = {
+  "must-stay-frontier": "Must stay frontier",
+  "good-enough": "Good enough is fine",
+  "cheapest-that-works": "Cheapest that works",
+};
+
+const inputClass =
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 tabular-nums outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20";
+const labelClass = "block text-xs font-medium tracking-wide text-zinc-500 uppercase";
+
+function NumberField(props: {
+  id: string;
+  label: string;
+  value: number;
+  min?: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={props.id} className={labelClass}>
+        {props.label}
+      </label>
+      <input
+        id={props.id}
+        type="number"
+        inputMode="numeric"
+        min={props.min ?? 0}
+        step={props.step ?? 1}
+        value={Number.isFinite(props.value) ? props.value : ""}
+        aria-invalid={!Number.isFinite(props.value) || props.value < 0}
+        onChange={(e) => props.onChange(e.target.valueAsNumber)}
+        className={`${inputClass} mt-1.5`}
+      />
+    </div>
+  );
+}
+
+function ShareSlider(props: {
+  id: string;
+  label: string;
+  hint: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={props.id} className={labelClass}>
+        {props.label} — {Math.round(props.value * 100)}%
+      </label>
+      <input
+        id={props.id}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={Math.round(props.value * 100)}
+        onChange={(e) => props.onChange(e.target.valueAsNumber / 100)}
+        className="mt-2.5 w-full accent-teal-700"
+        aria-describedby={`${props.id}-hint`}
+      />
+      <p id={`${props.id}-hint`} className="mt-1 text-xs text-zinc-500">
+        {props.hint}
+      </p>
+    </div>
+  );
+}
+
+export function WorkloadForm(props: {
+  lines: WorkloadLine[];
+  onChange: (lines: WorkloadLine[]) => void;
+}) {
+  const { lines, onChange } = props;
+
+  function update(id: string, patch: Partial<WorkloadLine>) {
+    onChange(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  }
+
+  function addLine() {
+    onChange([
+      ...lines,
+      {
+        id: crypto.randomUUID(),
+        label: `Workload ${lines.length + 1}`,
+        currentModelId: "openai/gpt-6.2-sol",
+        requestsPerMonth: 100_000,
+        avgInputTokens: 1_000,
+        avgOutputTokens: 300,
+        taskType: "chat",
+        qualityRequirement: "good-enough",
+        repeatedPrefixShare: 0.5,
+        batchableShare: 0,
+      },
+    ]);
+  }
+
+  function removeLine(id: string) {
+    if (lines.length <= 1) return;
+    onChange(lines.filter((l) => l.id !== id));
+  }
+
+  const providers = Object.keys(PROVIDER_LABELS) as ProviderId[];
+
+  return (
+    <section aria-labelledby="workload-heading">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="workload-heading" className="text-xl font-semibold tracking-tight">
+          Your workload
+        </h2>
+        <p className="text-sm text-zinc-500">
+          Saved in your browser — survives reloads.
+        </p>
+      </div>
+
+      <div className="mt-5 space-y-5">
+        {lines.map((line, index) => (
+          <fieldset
+            key={line.id}
+            className="rounded-xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+          >
+            <legend className="sr-only">Workload line {index + 1}</legend>
+            <div className="flex items-center justify-between gap-3">
+              <input
+                aria-label={`Name for workload line ${index + 1}`}
+                value={line.label}
+                onChange={(e) => update(line.id, { label: e.target.value })}
+                className="w-full max-w-xs rounded-md border border-transparent px-2 py-1 text-base font-medium text-zinc-900 outline-none transition hover:border-zinc-200 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20"
+              />
+              <button
+                type="button"
+                onClick={() => removeLine(line.id)}
+                disabled={lines.length <= 1}
+                className="shrink-0 rounded-md px-2.5 py-1.5 text-sm text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus:ring-2 focus:ring-teal-700/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Remove
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="sm:col-span-2 lg:col-span-1">
+                <label htmlFor={`${line.id}-model`} className={labelClass}>
+                  Current model
+                </label>
+                <select
+                  id={`${line.id}-model`}
+                  value={line.currentModelId}
+                  onChange={(e) =>
+                    update(line.id, { currentModelId: e.target.value })
+                  }
+                  className={`${inputClass} mt-1.5`}
+                >
+                  {providers.map((provider) => (
+                    <optgroup key={provider} label={PROVIDER_LABELS[provider]}>
+                      {MODELS.filter((m) => m.provider === provider).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} · tier {m.tier} · ${m.inputPerMTok}/$
+                          {m.outputPerMTok}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor={`${line.id}-task`} className={labelClass}>
+                  Task type
+                </label>
+                <select
+                  id={`${line.id}-task`}
+                  value={line.taskType}
+                  onChange={(e) =>
+                    update(line.id, { taskType: e.target.value as TaskType })
+                  }
+                  className={`${inputClass} mt-1.5`}
+                >
+                  {(Object.keys(TASK_LABELS) as TaskType[]).map((task) => (
+                    <option key={task} value={task}>
+                      {TASK_LABELS[task]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor={`${line.id}-quality`} className={labelClass}>
+                  Quality requirement
+                </label>
+                <select
+                  id={`${line.id}-quality`}
+                  value={line.qualityRequirement}
+                  onChange={(e) =>
+                    update(line.id, {
+                      qualityRequirement: e.target.value as QualityRequirement,
+                    })
+                  }
+                  className={`${inputClass} mt-1.5`}
+                >
+                  {(Object.keys(QUALITY_LABELS) as QualityRequirement[]).map(
+                    (q) => (
+                      <option key={q} value={q}>
+                        {QUALITY_LABELS[q]}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+
+              <NumberField
+                id={`${line.id}-requests`}
+                label="Requests / month"
+                value={line.requestsPerMonth}
+                step={1000}
+                onChange={(v) => update(line.id, { requestsPerMonth: v })}
+              />
+              <NumberField
+                id={`${line.id}-input`}
+                label="Avg input tokens"
+                value={line.avgInputTokens}
+                step={50}
+                onChange={(v) => update(line.id, { avgInputTokens: v })}
+              />
+              <NumberField
+                id={`${line.id}-output`}
+                label="Avg output tokens"
+                value={line.avgOutputTokens}
+                step={50}
+                onChange={(v) => update(line.id, { avgOutputTokens: v })}
+              />
+
+              <ShareSlider
+                id={`${line.id}-prefix`}
+                label="Repeated prefix share"
+                hint="System prompt / context repeated on every request — caching math (Day 3)."
+                value={line.repeatedPrefixShare}
+                onChange={(v) => update(line.id, { repeatedPrefixShare: v })}
+              />
+              <ShareSlider
+                id={`${line.id}-batch`}
+                label="Can wait 24h share"
+                hint="Requests that could run as batch jobs — batch pricing math (Day 3)."
+                value={line.batchableShare}
+                onChange={(v) => update(line.id, { batchableShare: v })}
+              />
+            </div>
+          </fieldset>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={addLine}
+        className="mt-5 rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 transition hover:border-zinc-400 hover:bg-zinc-50 focus:ring-2 focus:ring-teal-700/30 focus:outline-none"
+      >
+        + Add workload line
+      </button>
+    </section>
+  );
+}
