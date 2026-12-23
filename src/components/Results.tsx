@@ -4,6 +4,7 @@ import { formatUsd } from "@/lib/format";
 import { PROVIDER_LABELS } from "@/lib/pricing";
 import type {
   DowngradeOption,
+  LeverSaving,
   LineCostBreakdown,
   WorkloadLine,
   WorkloadReport,
@@ -64,6 +65,107 @@ function OptionCard(props: {
   );
 }
 
+/**
+ * Lever contribution chart: hand-rolled SVG horizontal bars, one per
+ * lever in application order. No chart library — five bars do not
+ * justify the bundle weight, and SVG keeps it crisp and accessible.
+ * The list beside/below it carries the same numbers as text, so the
+ * chart is never the only way to read the result.
+ */
+function LeverChart(props: { levers: LeverSaving[] }) {
+  const max = Math.max(...props.levers.map((l) => l.monthlySavingsUsd), 0);
+  const barHeight = 22;
+  const gap = 10;
+  const labelWidth = 208;
+  const valueWidth = 122;
+  const chartWidth = 720;
+  const barArea = chartWidth - labelWidth - valueWidth;
+  const height = props.levers.length * (barHeight + gap) - gap;
+  return (
+    <svg
+      viewBox={`0 0 ${chartWidth} ${height}`}
+      className="h-auto w-full"
+      role="img"
+      aria-label={
+        "Monthly savings by lever: " +
+        props.levers
+          .map((l) => `${l.label} ${formatUsd(l.monthlySavingsUsd)}`)
+          .join(", ")
+      }
+    >
+      {props.levers.map((lever, i) => {
+        const y = i * (barHeight + gap);
+        const width =
+          max > 0 ? Math.max((lever.monthlySavingsUsd / max) * barArea, lever.monthlySavingsUsd > 0 ? 2 : 0) : 0;
+        const committed = lever.lever === "committed";
+        return (
+          <g key={lever.lever}>
+            <text
+              x={labelWidth - 12}
+              y={y + barHeight / 2}
+              textAnchor="end"
+              dominantBaseline="middle"
+              className="fill-zinc-600 text-[13px]"
+            >
+              {lever.label}
+            </text>
+            <rect
+              x={labelWidth}
+              y={y}
+              width={barArea}
+              height={barHeight}
+              rx={4}
+              className="fill-zinc-100"
+            />
+            {width > 0 ? (
+              <rect
+                x={labelWidth}
+                y={y}
+                width={width}
+                height={barHeight}
+                rx={4}
+                className={committed ? "fill-zinc-900" : "fill-teal-700"}
+              />
+            ) : null}
+            <text
+              x={labelWidth + barArea + 12}
+              y={y + barHeight / 2}
+              dominantBaseline="middle"
+              className="fill-zinc-900 text-[13px] font-medium tabular-nums"
+            >
+              {formatUsd(lever.monthlySavingsUsd)}/mo
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function LeverBreakdown(props: { levers: LeverSaving[]; showDetails?: boolean }) {
+  return (
+    <ul className="divide-y divide-zinc-100">
+      {props.levers.map((lever) => (
+        <li key={lever.lever} className="py-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+            <span className="font-medium text-zinc-900">{lever.label}</span>
+            <span className="text-zinc-900 tabular-nums">
+              {lever.monthlySavingsUsd > 0
+                ? `−${formatUsd(lever.monthlySavingsUsd)}/mo`
+                : `${formatUsd(0)}/mo`}
+            </span>
+          </div>
+          {props.showDetails ? (
+            <p className="mt-0.5 text-sm leading-relaxed text-zinc-500">
+              {lever.detail}
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LineResult(props: { line: WorkloadLine; result: LineCostBreakdown }) {
   const { line, result } = props;
   return (
@@ -108,6 +210,27 @@ function LineResult(props: { line: WorkloadLine; result: LineCostBreakdown }) {
         </p>
       )}
 
+      <div className="mt-5">
+        <h4 className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+          Savings levers for this line, in order
+        </h4>
+        <p className="mt-1 text-sm text-zinc-500">
+          Priced on the cheapest-overall path above; staying with your
+          provider would change the caching and batch figures.
+        </p>
+        <LeverBreakdown levers={result.levers} showDetails />
+        <p className="mt-2 text-sm text-zinc-600 tabular-nums">
+          Optimised:{" "}
+          <span className="font-medium text-zinc-900">
+            {formatUsd(result.optimisedMonthlyCostUsd)}/mo
+          </span>{" "}
+          · with Meterline committed capacity:{" "}
+          <span className="font-medium text-zinc-900">
+            {formatUsd(result.withCommittedMonthlyCostUsd)}/mo
+          </span>
+        </p>
+      </div>
+
       <div className="mt-5 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="pb-2 text-left text-xs font-medium tracking-wide text-zinc-500 uppercase">
@@ -147,6 +270,13 @@ function LineResult(props: { line: WorkloadLine; result: LineCostBreakdown }) {
             ))}
           </tbody>
         </table>
+        {result.alternatives.some((a) => a.model.peakBlendMultiplier) ? (
+          <p className="mt-2 text-xs text-zinc-500">
+            DeepSeek rates shown are off-peak list; monthly figures use
+            the peak/off-peak blend (~1.208x), so they will not match a
+            hand calculation from the list rate alone.
+          </p>
+        ) : null}
       </div>
     </article>
   );
@@ -165,8 +295,10 @@ export function Results(props: {
         Results
       </h2>
       <p className="mt-1 text-sm text-zinc-500">
-        Deterministic math over published list prices. Downgrade lever only
-        today — caching, batch, routing and committed-capacity land next.
+        Deterministic math over published list prices. Levers apply in
+        order — downgrade, routing, caching, batch, then Meterline
+        committed capacity — each only on what the previous ones left,
+        so nothing is double-counted.
       </p>
 
       {error ? (
@@ -184,21 +316,69 @@ export function Results(props: {
             <HeadlineCard
               label="Optimised spend"
               value={`${formatUsd(report.optimisedMonthlyCostUsd)}/mo`}
-              sub="Cheapest responsible model per line"
+              sub={`${formatUsd(report.selfServeMonthlySavingsUsd)}/mo saved by downgrade, routing, caching and batch`}
               accent
             />
             <HeadlineCard
               label="Annual savings"
               value={formatUsd(report.annualSavingsUsd)}
-              sub={`${formatUsd(report.monthlySavingsUsd)}/mo from downgrading alone`}
+              sub={`${formatUsd(report.monthlySavingsUsd)}/mo including Meterline committed capacity`}
               accent
             />
           </div>
 
-          {report.monthlySavingsUsd < 50 ? (
+          <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-medium text-zinc-900">
+                Where the savings come from
+              </h3>
+              <p className="text-sm text-zinc-600 tabular-nums">
+                With Meterline committed capacity:{" "}
+                <span className="font-medium text-zinc-900">
+                  {formatUsd(report.withCommittedMonthlyCostUsd)}/mo
+                </span>{" "}
+                (flat 20% off the optimised remainder)
+              </p>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <div className="min-w-[560px]">
+                <LeverChart levers={report.leverTotals} />
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-zinc-500">
+              Routing assumes 70% of chat and classification requests are
+              easy enough for a small model, 40% for summarisation, RAG
+              and code, and 0% for agentic or must-stay-frontier lines.
+              Caching uses each provider&apos;s published cache-read rate
+              (cache-write cost excluded as amortised over repeated
+              reads); batch uses each provider&apos;s published batch
+              discount. Where a provider publishes no cache or batch
+              rate, that traffic earns $0 from the lever — no assumed
+              discounts. DeepSeek is priced at a peak/off-peak blend
+              (1.208x off-peak), not pure off-peak.
+            </p>
+          </div>
+
+          {report.monthlySavingsUsd > 1000 ? (
+            <div className="mt-5 rounded-xl border border-teal-700/30 bg-teal-50/60 p-5">
+              <h3 className="font-medium text-zinc-900">
+                You could save {formatUsd(report.monthlySavingsUsd)}/mo —{" "}
+                {formatUsd(report.annualSavingsUsd)} a year.
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed text-zinc-700">
+                {formatUsd(report.committedMonthlySavingsUsd)}/mo of that
+                comes from Meterline committed capacity: the same models
+                at a flat 20% below list, through one gateway. Talk to
+                Meterline about locking it in — savings this size are
+                worth a conversation, not just a spreadsheet.
+              </p>
+            </div>
+          ) : report.monthlySavingsUsd < 50 ? (
             <p className="mt-5 rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
               Honest answer: your setup is already efficient — under
-              $50/mo of downgrade savings. No invented numbers here.
+              $50/mo of total savings across every lever. No invented
+              numbers here. Prices move though, so it is worth
+              re-checking your stack when providers reprice.
             </p>
           ) : null}
 

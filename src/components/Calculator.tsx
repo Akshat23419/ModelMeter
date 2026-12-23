@@ -43,20 +43,26 @@ function loadLines(): WorkloadLine[] {
     if (!raw) return DEFAULT_LINES;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_LINES;
+    const seenIds = new Set<string>();
     const valid = parsed.filter((l): l is WorkloadLine => {
       if (typeof l !== "object" || l === null) return false;
       const line = l as WorkloadLine;
-      return (
+      // Same ranges the engine enforces, so restored state can never
+      // land the user on an error screen with no field to fix; ids
+      // must be unique or React keys / line updates collide.
+      const inRange = (v: unknown, max: number) =>
+        typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+      const ok =
         typeof line.id === "string" &&
+        line.id.length > 0 &&
+        !seenIds.has(line.id) &&
         typeof line.label === "string" &&
         MODELS.some((m) => m.id === line.currentModelId) &&
-        [
-          line.requestsPerMonth,
-          line.avgInputTokens,
-          line.avgOutputTokens,
-          line.repeatedPrefixShare,
-          line.batchableShare,
-        ].every((v) => typeof v === "number" && Number.isFinite(v)) &&
+        inRange(line.requestsPerMonth, 10_000_000_000) &&
+        inRange(line.avgInputTokens, 10_000_000) &&
+        inRange(line.avgOutputTokens, 10_000_000) &&
+        inRange(line.repeatedPrefixShare, 1) &&
+        inRange(line.batchableShare, 1) &&
         [
           "chat",
           "classification-extraction",
@@ -67,8 +73,9 @@ function loadLines(): WorkloadLine[] {
         ].includes(line.taskType) &&
         ["must-stay-frontier", "good-enough", "cheapest-that-works"].includes(
           line.qualityRequirement,
-        )
-      );
+        );
+      if (ok) seenIds.add(line.id);
+      return ok;
     });
     return valid.length > 0 ? valid : DEFAULT_LINES;
   } catch {

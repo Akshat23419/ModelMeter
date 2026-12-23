@@ -250,14 +250,14 @@ export function WorkloadForm(props: {
               <ShareSlider
                 id={`${line.id}-prefix`}
                 label="Repeated prefix share"
-                hint="System prompt / context repeated on every request — caching math (Day 3)."
+                hint="System prompt / context repeated on every request — priced at the published cache-read rate where one exists."
                 value={line.repeatedPrefixShare}
                 onChange={(v) => update(line.id, { repeatedPrefixShare: v })}
               />
               <ShareSlider
                 id={`${line.id}-batch`}
                 label="Can wait 24h share"
-                hint="Requests that could run as batch jobs — batch pricing math (Day 3)."
+                hint="Requests that could run as batch jobs within 24h — priced at the published batch discount where one exists."
                 value={line.batchableShare}
                 onChange={(v) => update(line.id, { batchableShare: v })}
               />
