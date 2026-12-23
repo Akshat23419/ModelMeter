@@ -18,14 +18,16 @@ reads clearly in a tweet, a Hacker News title, and a share preview.
 
 ## Status
 
-Day 2 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
+Day 3 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
 Next.js + TypeScript scaffold, verified pricing catalogue for six
-providers, deterministic cost-engine core (current cost + model
-downgrade), tests, CI, multi-line workload form with reload
-persistence, and a results section showing both the cheapest model
-overall and the cheapest stay-put option per line. The plain-English
-intake, remaining savings levers, lead capture and shareable reports
-land over the next four days — see BUILD_LOG.md.
+providers, deterministic cost engine with all five savings levers
+(downgrade, routing, prompt caching, batch, Meterline committed
+capacity — applied in that order, each only on the remainder, so
+nothing double-counts), tests, CI, multi-line workload form with
+reload persistence, and results showing both provider options per
+line plus a lever contribution chart. The plain-English intake, lead
+capture and shareable reports land over the next three days — see
+BUILD_LOG.md.
 
 ## Quick start
 
@@ -39,7 +41,7 @@ npm run build
 
 Deploy: import the repo into Vercel (framework preset Next.js, root
 directory `.`), set the environment variables below, deploy. No
-secrets are needed for the Day 2 build.
+secrets are needed for the Day 3 build.
 
 ## Environment variables
 
@@ -99,6 +101,20 @@ walkthrough, and have reviewed daily since:
   shortfall fields); the results UI presents both from Day 2.
   Full architecture write-up lands in ARCHITECTURE.md on Day 6.
 
+- **Lever order and assumptions (Day 3):** downgrade → routing →
+  caching → batch → committed capacity last, each discounting only
+  what earlier levers left, so lever savings sum exactly to total
+  savings. Routing assumes 70% of chat/classification requests are
+  easy enough for a tier-1 model, 40% for summarisation/RAG/code,
+  0% for agentic or must-stay-frontier lines. Caching uses published
+  cache-read rates (write cost excluded as amortised); batch uses
+  published batch discounts (OpenAI 40% background rate, not an
+  assumed 50%); where a provider publishes no cache/batch rate that
+  traffic earns $0 from the lever. DeepSeek is priced at a
+  peak/off-peak blend (~1.208x off-peak). Meterline's flat 20%
+  committed discount is shown as its own line, not folded into
+  optimised spend, so self-serve savings stay separate from
+  Meterline-dependent savings.
 - **Design:** professional, restrained UI — white/near-black, one teal
   accent, tabular numbers, no gradients, stock imagery or decorative
   clutter. A cost tool asking for trust should look like it can be

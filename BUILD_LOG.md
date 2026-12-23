@@ -70,3 +70,53 @@ Chrome.
 flat 20% committed-capacity — applied in order with no double-counting,
 lever contribution chart, and engine tests for each lever. Customer
 conversation outreach continues.
+
+## Day 3 — 2026-12-23
+
+**Hours worked:** ~2 (estimate — adjust to actual)
+**Shipped today:** Remaining cost levers in the deterministic engine,
+applied in order — downgrade → routing → prompt caching → batch →
+Meterline committed capacity — each discounting only the remainder
+left by earlier levers, so the five lever savings sum exactly to
+total savings (tested, including an extreme 100%-repeated-prefix /
+100%-batchable line). Routing sends an assumed easy share to the
+cheapest tier-1 model (70% chat/classification, 40%
+summarisation/RAG/code, 0% agentic or must-stay-frontier, stated in
+the UI). Caching prices the repeated prefix at each segment model's
+published cache-read rate and batch at its published batch discount
+(OpenAI 40% background rate, not an assumed 50%); traffic on models
+with no published cache rate (Mistral Small/Ministral) or batch
+discount (DeepSeek, Together) earns $0 from that lever rather than an
+assumed discount. DeepSeek is now priced at a peak/off-peak blend
+(1.208x off-peak: peak is 35 of 168 weekly hours at 2x) so savings
+are not overstated. Results gained a hand-rolled SVG lever
+contribution chart, per-lever breakdown with assumptions, headline
+optimised spend including all self-serve levers, committed capacity
+as its own separate line (flat 20% off the remainder, not folded
+into optimised spend), a prominent Meterline call-to-action when
+savings exceed $1,000/mo, and the honest already-efficient state
+under $50/mo across all levers. Eight new engine tests cover each lever with hand-computed figures.
+A same-day audit then fixed the DeepSeek blend to the exact
+1 + 35/168 (was truncated to 1.208), corrected lever detail text
+for zero-volume lines, tightened persisted-state validation, and
+added an invariant sweep over every model/task/quality/share
+extreme (24 tests total).
+**Learned:** Lever interaction is where cost tools quietly lie.
+Pricing batch on the pre-caching total, or caching the traffic
+routing already moved, double-counts savings a user can never
+collect. Modelling traffic as two segments after routing (easy share
+on the small model, rest on the recommended model) and pricing each
+later lever per segment at that model's real rates keeps every
+figure traceable — and makes the no-double-counting proof a simple
+sum identity.
+**Stuck on:** Cache-write and cache-storage costs (Anthropic writes,
+Gemini storage) have no honest per-request figure without knowing
+how many distinct prefixes a user has or their TTL behaviour.
+Decision: exclude write/storage as amortised over repeated reads,
+and state that assumption in the UI and docs instead of inventing a
+number. GitHub uploads still go through laptop Chrome (integration
+write access remains 403).
+**Tomorrow:** Plain-English LLM intake with schema validation,
+editable extracted fields, inferred-value marking, manual fallback,
+rate limiting and a hard daily spend cap; LLM-output validation
+tests. Customer conversations continue.

@@ -78,8 +78,11 @@ are 1.25x and are the rate stored in the engine).
 DeepSeek's current API lineup is two models (so flagship/small, no
 mid-tier exists to list) with peak/off-peak pricing: peak is Mon–Fri
 01:00–04:00 and 06:00–10:00 UTC excluding Chinese public holidays,
-exactly 2x off-peak. Off-peak rates are stored in the engine and the
-peak caveat is shown with each model. No batch discount published.
+exactly 2x off-peak. Off-peak rates are stored in the engine, which
+prices DeepSeek at a blended 1.208x off-peak (peak is 35 of 168
+weekly hours; 1 + 35/168 ≈ 1.208, assuming traffic spread evenly
+across the week) so savings are neither overstated by pure off-peak
+pricing nor understated by pure peak. No batch discount published.
 
 - DeepSeek V4 Pro: input (cache miss) $0.66 / output $1.98 / cache
   hit $0.022 per 1M tokens, off-peak —
