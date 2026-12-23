@@ -3,7 +3,7 @@ import { MODELS, PROVIDER_LABELS, PRICING_CHECKED_ON } from "@/lib/pricing";
 import type { ProviderId } from "@/lib/types";
 
 /**
- * ModelMeter landing + calculator (Day 2).
+ * ModelMeter landing + calculator.
  * Hero -> workload form -> results -> auditable pricing table.
  * Plain-English intake lands Day 4, lead capture/share Day 5.
  */
@@ -54,6 +54,8 @@ export default function Home() {
           <p className="mt-1 text-sm text-zinc-500">
             Every figure checked against the provider&apos;s official pricing
             page on {PRICING_CHECKED_ON}. Sources in PRICING_SOURCES.md.
+            DeepSeek rates are off-peak list; the engine prices it at a
+            peak/off-peak blend (~1.208x).
           </p>
           <div className="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2">
             {providers.map((provider) => (
