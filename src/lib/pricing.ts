@@ -9,10 +9,15 @@ import type { ModelPricing, ProviderId } from "./types";
  * Conventions:
  * - Standard (interactive) tier; short-context rate where a provider
  *   tiers by prompt length, with the caveat in `note`.
- * - DeepSeek publishes peak/off-peak rates (peak = 2x off-peak, weekday
- *   daytime UTC). We store off-peak and say so; Day 3 decides how the
- *   engine blends them. Storing the cheaper rate without the note would
- *   overstate savings, so the note is load-bearing.
+ * - DeepSeek publishes peak/off-peak rates (peak = 2x off-peak,
+ *   Mon-Fri 01:00-04:00 and 06:00-10:00 UTC = 35 of 168 weekly
+ *   hours). Stored rates are off-peak; the engine prices DeepSeek at
+ *   a blended 1.208x (= 1 + 35/168) assuming traffic spread evenly
+ *   across the week, via `peakBlendMultiplier`. Pricing at pure
+ *   off-peak would overstate savings whenever DeepSeek is the
+ *   recommendation; pricing at pure peak would overstate current
+ *   cost for existing DeepSeek users. The blend is the honest middle
+ *   and is stated wherever DeepSeek figures appear.
  * - Gemini 3.8 Flash doubles on 2027-01-01; stored price is the rate in
  *   force during the submission week, flagged in `note`.
  */
@@ -164,7 +169,7 @@ export const MODELS: ModelPricing[] = [
     outputPerMTok: 3.75,
     cacheReadPerMTok: 0.075,
     batchDiscount: 0.5,
-    note: "Introductory rate: doubles to $1.50 / $7.50 on 2027-01-01.",
+    note: "Introductory rate: doubles to $1.50 / $7.50 on 2027-01-01. Cache storage charged per hour; not modelled.",
   },
   {
     id: "google/gemini-3.5-flash-lite",
@@ -221,7 +226,8 @@ export const MODELS: ModelPricing[] = [
     inputPerMTok: 0.66,
     outputPerMTok: 1.98,
     cacheReadPerMTok: 0.022,
-    note: "Off-peak rate; peak hours bill 2x. No batch API discount published.",
+    peakBlendMultiplier: 1 + 35 / 168,
+    note: "Off-peak list rate; engine blends peak (2x, 35h/week) to ~1.208x. No batch API discount published.",
   },
   {
     id: "deepseek/deepseek-v4.1-flash",
@@ -231,7 +237,8 @@ export const MODELS: ModelPricing[] = [
     inputPerMTok: 0.15,
     outputPerMTok: 0.6,
     cacheReadPerMTok: 0.003,
-    note: "Off-peak rate; peak hours bill 2x. No batch API discount published.",
+    peakBlendMultiplier: 1 + 35 / 168,
+    note: "Off-peak list rate; engine blends peak (2x, 35h/week) to ~1.208x. No batch API discount published.",
   },
 
   // ---- Open-weight via Together AI ---------------------------------------

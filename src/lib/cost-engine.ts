@@ -1,5 +1,6 @@
 import { MODELS, getModel } from "./pricing";
 import type {
+  LeverSaving,
   LineCostBreakdown,
   ModelPricing,
   QualityRequirement,
@@ -13,18 +14,19 @@ import type {
  * Deterministic cost engine. No LLM anywhere near this file — the brief
  * is explicit that recommendations must be defensible arithmetic.
  *
- * Day 1 scope: current cost + model-downgrade lever.
- * Day 3 adds caching, batch, routing and committed-capacity levers.
- * Lever order (to avoid double-counting) will be:
- *   1. downgrade  — pick the model first; every later lever prices
- *                   against the *recommended* model, not the old one.
- *   2. caching    — repeated prefix at the recommended model's cache rate.
- *   3. batch      — batchable share at the batch discount, on the
- *                   post-caching remainder.
- *   4. routing    — easy share to a small model.
- *   5. committed  — Meterline's flat 20% off whatever is left.
- * Each lever only ever discounts cost that previous levers have not
- * already removed, so savings can never exceed the current bill.
+ * Lever order (Day 3, prepared decision applied as default for Akshat
+ * to change): each lever discounts only cost earlier levers have not
+ * already removed, so lever savings sum exactly to total savings and
+ * can never exceed the current bill. That identity is tested.
+ *   1. downgrade  — pick the right model first; later levers price
+ *                   against the recommended model, not the old one.
+ *   2. routing    — easy share of requests to a small (tier-1) model.
+ *   3. caching    — repeated prefix at each segment model's real
+ *                   cache-read rate (skipped where none is published).
+ *   4. batch      — batchable share at each segment model's real
+ *                   batch discount, on the post-caching remainder.
+ *   5. committed  — Meterline flat 20% off whatever is left, shown as
+ *                   its own line, never folded into optimised spend.
  */
 
 /**
@@ -55,6 +57,11 @@ export function requiredTier(
   return base;
 }
 
+/** Effective rate: list price times any peak-blend multiplier. */
+function effectiveRate(listRate: number, model: ModelPricing): number {
+  return listRate * (model.peakBlendMultiplier ?? 1);
+}
+
 /** Monthly list-price cost of one workload line on one model. */
 export function monthlyCostUsd(
   line: Pick<
@@ -66,8 +73,8 @@ export function monthlyCostUsd(
   const inputTokens = line.requestsPerMonth * line.avgInputTokens;
   const outputTokens = line.requestsPerMonth * line.avgOutputTokens;
   return (
-    (inputTokens / 1_000_000) * model.inputPerMTok +
-    (outputTokens / 1_000_000) * model.outputPerMTok
+    (inputTokens / 1_000_000) * effectiveRate(model.inputPerMTok, model) +
+    (outputTokens / 1_000_000) * effectiveRate(model.outputPerMTok, model)
   );
 }
 
@@ -77,6 +84,21 @@ function clamp01(value: number, field: string): number {
   }
   return value;
 }
+
+/** Human labels for user-facing detail strings (never raw slugs). */
+const TASK_LABELS: Record<TaskType, string> = {
+  chat: "chat",
+  "classification-extraction": "classification/extraction",
+  summarisation: "summarisation",
+  "code-generation": "code generation",
+  "rag-qa": "RAG/Q&A",
+  agentic: "agentic",
+};
+const QUALITY_LABELS: Record<QualityRequirement, string> = {
+  "must-stay-frontier": "must stay frontier",
+  "good-enough": "good enough is fine",
+  "cheapest-that-works": "cheapest that works",
+};
 
 const TASK_TYPES: TaskType[] = [
   "chat",
@@ -119,6 +141,219 @@ export function validateLine(line: WorkloadLine): void {
   clamp01(line.batchableShare, "batchableShare");
 }
 
+
+/** Meterline committed-capacity discount: flat 20% off list (brief). */
+export const COMMITTED_DISCOUNT = 0.2;
+
+/**
+ * Assumed share of requests that are "easy" enough to route to a
+ * small tier-1 model (prepared Day 3 decision, applied as default):
+ * classification and chat are mostly simple, so 70%; summarisation,
+ * RAG and code need the main model more often, so 40%; agentic work
+ * is multi-step and quality-critical, so 0%. "Must stay frontier"
+ * also forces 0% — the user explicitly refused quality trade-offs.
+ * Stated in the UI next to the routing lever; deliberately not 100%,
+ * which would just be a downgrade wearing a routing costume.
+ */
+export const ROUTING_EASY_SHARE: Record<TaskType, number> = {
+  chat: 0.7,
+  "classification-extraction": 0.7,
+  summarisation: 0.4,
+  "code-generation": 0.4,
+  "rag-qa": 0.4,
+  agentic: 0,
+};
+
+/** Caching saving for one traffic segment; 0 if no cache rate published. */
+function segmentCachingSavingUsd(
+  line: WorkloadLine,
+  model: ModelPricing,
+  share: number,
+): number {
+  if (
+    model.cacheReadPerMTok === undefined ||
+    model.cacheReadPerMTok >= model.inputPerMTok
+  ) {
+    return 0;
+  }
+  const repeatedTokens =
+    line.requestsPerMonth * share * line.avgInputTokens * line.repeatedPrefixShare;
+  return (
+    (repeatedTokens / 1_000_000) *
+    (effectiveRate(model.inputPerMTok, model) -
+      effectiveRate(model.cacheReadPerMTok, model))
+  );
+}
+
+interface LeverStack {
+  levers: LeverSaving[];
+  optimisedMonthlyCostUsd: number;
+  withCommittedMonthlyCostUsd: number;
+}
+
+/**
+ * Apply routing, caching, batch and committed levers on top of the
+ * downgrade, in that order, each on the remainder left by the last.
+ *
+ * Traffic model after routing: two segments — the easy share on the
+ * cheapest tier-1 model, the rest on the recommended model. Caching
+ * and batch then price per segment at that segment model's real
+ * published rates, so a segment whose provider publishes no cache
+ * rate (Mistral Small/Ministral) or no batch discount (DeepSeek,
+ * Together) honestly earns $0 from that lever.
+ *
+ * Caching assumption: the repeated prefix is read from cache at the
+ * published cache-read rate. Cache-write cost is excluded as
+ * amortised — a stable system prompt is written rarely and read on
+ * every request, so at any real volume write cost rounds to noise.
+ * Where a provider charges cache storage (Gemini Flash-Lite), that
+ * is likewise not modelled; both caveats are stated in the UI/docs.
+ */
+function computeLeverStack(
+  line: WorkloadLine,
+  currentMonthlyCostUsd: number,
+  downgradeSavingsUsd: number,
+  recommendedModel: ModelPricing,
+): LeverStack {
+  const recommendedCostUsd = monthlyCostUsd(line, recommendedModel);
+
+  // --- Routing -----------------------------------------------------
+  const easyShare =
+    line.qualityRequirement === "must-stay-frontier"
+      ? 0
+      : ROUTING_EASY_SHARE[line.taskType];
+  const cheapestSmall = MODELS.filter((m) => m.tier === 1)
+    .map((model) => ({ model, cost: monthlyCostUsd(line, model) }))
+    .sort((a, b) => a.cost - b.cost)[0];
+  const routingApplies =
+    easyShare > 0 &&
+    recommendedModel.tier > 1 &&
+    cheapestSmall !== undefined &&
+    cheapestSmall.cost < recommendedCostUsd;
+  const routingSavingsUsd = routingApplies
+    ? easyShare * (recommendedCostUsd - cheapestSmall.cost)
+    : 0;
+
+  const segments = routingApplies
+    ? [
+        { model: recommendedModel, share: 1 - easyShare },
+        { model: cheapestSmall.model, share: easyShare },
+      ]
+    : [{ model: recommendedModel, share: 1 }];
+
+  // --- Caching -----------------------------------------------------
+  let cachingSavingsUsd = 0;
+  const cacheSkipped: string[] = [];
+  for (const segment of segments) {
+    const { cacheReadPerMTok, inputPerMTok } = segment.model;
+    if (cacheReadPerMTok === undefined || cacheReadPerMTok >= inputPerMTok) {
+      if (line.repeatedPrefixShare > 0) cacheSkipped.push(segment.model.name);
+      continue;
+    }
+    cachingSavingsUsd += segmentCachingSavingUsd(
+      line,
+      segment.model,
+      segment.share,
+    );
+  }
+
+  // --- Batch -------------------------------------------------------
+  // Priced on each segment's post-caching remainder: batchable share
+  // of what is left, at that model's real batch discount.
+  let batchSavingsUsd = 0;
+  const batchSkipped: string[] = [];
+  for (const segment of segments) {
+    const segmentCostUsd = segment.share * monthlyCostUsd(line, segment.model);
+    const segmentCacheSavingUsd = segmentCachingSavingUsd(
+      line,
+      segment.model,
+      segment.share,
+    );
+    if (segment.model.batchDiscount === undefined) {
+      if (line.batchableShare > 0) batchSkipped.push(segment.model.name);
+      continue;
+    }
+    batchSavingsUsd +=
+      (segmentCostUsd - segmentCacheSavingUsd) *
+      line.batchableShare *
+      segment.model.batchDiscount;
+  }
+
+  const optimisedMonthlyCostUsd =
+    currentMonthlyCostUsd -
+    downgradeSavingsUsd -
+    routingSavingsUsd -
+    cachingSavingsUsd -
+    batchSavingsUsd;
+  const committedSavingsUsd = optimisedMonthlyCostUsd * COMMITTED_DISCOUNT;
+
+  const pct = (share: number) => `${Math.round(share * 100)}%`;
+  const levers: LeverSaving[] = [
+    {
+      lever: "downgrade",
+      label: "Model downgrade",
+      monthlySavingsUsd: downgradeSavingsUsd,
+      detail:
+        downgradeSavingsUsd > 0
+          ? `Cheapest model meeting the quality bar (${recommendedModel.name}) instead of the current model.`
+          : currentMonthlyCostUsd === 0
+            ? "No volume on this line, so nothing to downgrade."
+            : "Already on the cheapest model meeting the quality bar.",
+    },
+    {
+      lever: "routing",
+      label: "Routing easy requests",
+      monthlySavingsUsd: routingSavingsUsd,
+      detail: routingApplies
+        ? `Assumes ${pct(easyShare)} of ${TASK_LABELS[line.taskType]} requests are easy and route to ${cheapestSmall.model.name} (tier 1); the rest stay on ${recommendedModel.name}.`
+        : line.qualityRequirement === "must-stay-frontier"
+          ? "Not applied: you required frontier quality for every request."
+          : recommendedModel.tier === 1
+            ? "Not applied: the recommended model is already tier 1."
+            : easyShare === 0
+              ? `Not applied: no easy share assumed for ${TASK_LABELS[line.taskType]}.`
+              : "Not applied: no cheaper tier-1 model for this token mix.",
+    },
+    {
+      lever: "caching",
+      label: "Prompt caching",
+      monthlySavingsUsd: cachingSavingsUsd,
+      detail:
+        line.repeatedPrefixShare === 0
+          ? "No repeated prefix, so nothing to cache."
+          : `Repeated prefix (${pct(line.repeatedPrefixShare)} of input) billed at the published cache-read rate instead of full input price.` +
+            (cacheSkipped.length > 0
+              ? ` No cache rate published for ${cacheSkipped.join(", ")}, so that traffic earns $0 here.`
+              : ""),
+    },
+    {
+      lever: "batch",
+      label: "Batch pricing",
+      monthlySavingsUsd: batchSavingsUsd,
+      detail:
+        line.batchableShare === 0
+          ? "No requests can wait up to 24h, so no batch discount."
+          : `${pct(line.batchableShare)} of requests at each model's published batch discount, applied to the post-caching remainder.` +
+            (batchSkipped.length > 0
+              ? ` No batch discount published for ${batchSkipped.join(", ")}, so that traffic earns $0 here.`
+              : ""),
+    },
+    {
+      lever: "committed",
+      label: "Meterline committed capacity",
+      monthlySavingsUsd: committedSavingsUsd,
+      detail:
+        "Flat 20% off the optimised remainder (Meterline committed-use pricing, per the brief). Shown separately: this saving needs Meterline, the four above do not.",
+    },
+  ];
+
+  return {
+    levers,
+    optimisedMonthlyCostUsd,
+    withCommittedMonthlyCostUsd: optimisedMonthlyCostUsd - committedSavingsUsd,
+  };
+}
+
 /**
  * Analyse one workload line: current cost + cheapest responsible
  * downgrade overall, plus (Akshat's decision, 2026-12-21) the cheapest
@@ -143,11 +378,30 @@ export function analyseLine(line: WorkloadLine): LineCostBreakdown {
     (a) => a.meetsQualityBar && a.model.id !== currentModel.id,
   );
 
+  const downgradeApplies =
+    cheapestResponsible !== undefined &&
+    cheapestResponsible.monthlyCostUsd < currentMonthlyCostUsd;
+  const recommendedModel = downgradeApplies
+    ? cheapestResponsible.model
+    : currentModel;
+  const stack = computeLeverStack(
+    line,
+    currentMonthlyCostUsd,
+    downgradeApplies
+      ? currentMonthlyCostUsd - cheapestResponsible.monthlyCostUsd
+      : 0,
+    recommendedModel,
+  );
+
   const breakdown: LineCostBreakdown = {
     lineId: line.id,
     currentModel,
     currentMonthlyCostUsd,
     alternatives: alternatives.filter((a) => a.meetsQualityBar).slice(0, 3),
+    recommendedModel,
+    levers: stack.levers,
+    optimisedMonthlyCostUsd: stack.optimisedMonthlyCostUsd,
+    withCommittedMonthlyCostUsd: stack.withCommittedMonthlyCostUsd,
   };
 
   if (
@@ -163,8 +417,8 @@ export function analyseLine(line: WorkloadLine): LineCostBreakdown {
         currentMonthlyCostUsd - cheapestResponsible.monthlyCostUsd,
       reason:
         `${cheapestResponsible.model.name} is tier ${cheapestResponsible.model.tier}, ` +
-        `which meets the tier-${minTier} bar for ${line.taskType} ` +
-        `(${line.qualityRequirement}), at a lower list price than ${currentModel.name}` +
+        `which meets the tier-${minTier} bar for ${TASK_LABELS[line.taskType]} ` +
+        `(${QUALITY_LABELS[line.qualityRequirement]}), at a lower list price than ${currentModel.name}` +
         (switchesProvider
           ? ` — but it means switching provider from ${currentModel.provider} ` +
             `to ${cheapestResponsible.model.provider}.`
@@ -211,18 +465,38 @@ export function analyseLine(line: WorkloadLine): LineCostBreakdown {
 /** Analyse a whole workload (several lines) into headline numbers. */
 export function analyseWorkload(lines: WorkloadLine[]): WorkloadReport {
   const analysed = lines.map(analyseLine);
-  const currentMonthlyCostUsd = analysed.reduce(
-    (sum, l) => sum + l.currentMonthlyCostUsd,
-    0,
+  const sum = (pick: (l: LineCostBreakdown) => number) =>
+    analysed.reduce((total, l) => total + pick(l), 0);
+
+  const currentMonthlyCostUsd = sum((l) => l.currentMonthlyCostUsd);
+  const optimisedMonthlyCostUsd = sum((l) => l.optimisedMonthlyCostUsd);
+  const withCommittedMonthlyCostUsd = sum(
+    (l) => l.withCommittedMonthlyCostUsd,
   );
-  const monthlySavingsUsd = analysed.reduce(
-    (sum, l) => sum + (l.downgrade?.monthlySavingsUsd ?? 0),
-    0,
-  );
+
+  // Per-lever totals in application order. Labels/details are taken
+  // from the first line (details are per-line; totals need a label).
+  const leverTotals: LeverSaving[] = (
+    analysed[0]?.levers ?? []
+  ).map((lever, index) => ({
+    lever: lever.lever,
+    label: lever.label,
+    monthlySavingsUsd: sum((l) => l.levers[index].monthlySavingsUsd),
+    detail: lever.detail,
+  }));
+
+  const committedMonthlySavingsUsd =
+    optimisedMonthlyCostUsd - withCommittedMonthlyCostUsd;
+  const monthlySavingsUsd = currentMonthlyCostUsd - withCommittedMonthlyCostUsd;
   return {
     lines: analysed,
     currentMonthlyCostUsd,
-    optimisedMonthlyCostUsd: currentMonthlyCostUsd - monthlySavingsUsd,
+    optimisedMonthlyCostUsd,
+    withCommittedMonthlyCostUsd,
+    leverTotals,
+    selfServeMonthlySavingsUsd:
+      currentMonthlyCostUsd - optimisedMonthlyCostUsd,
+    committedMonthlySavingsUsd,
     monthlySavingsUsd,
     annualSavingsUsd: monthlySavingsUsd * 12,
   };

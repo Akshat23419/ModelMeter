@@ -56,6 +56,13 @@ export interface ModelPricing {
    * e.g. 0.5 means batch costs half. Undefined = no batch offering found.
    */
   batchDiscount?: number;
+  /**
+   * Multiplier applied to stored rates to get the effective rate the
+   * engine prices with. Only DeepSeek needs this: stored rates are
+   * off-peak, peak is 2x for 35 of 168 weekly hours, so uniform
+   * traffic blends to 1 + 35/168 ≈ 1.208x. See pricing.ts.
+   */
+  peakBlendMultiplier?: number;
   /** Free-form caveat shown next to the model (price steps, deprecations…). */
   note?: string;
 }
@@ -83,6 +90,27 @@ export interface DowngradeOption {
   monthlyCostUsd: number;
   monthlySavingsUsd: number;
   reason: string;
+}
+
+/**
+ * Savings levers, in the order the engine applies them (Day 3).
+ * Each lever discounts only cost earlier levers have not already
+ * removed, so the five savings figures sum exactly to total savings —
+ * that identity is the no-double-counting proof, and it is tested.
+ */
+export type LeverId =
+  | "downgrade"
+  | "routing"
+  | "caching"
+  | "batch"
+  | "committed";
+
+export interface LeverSaving {
+  lever: LeverId;
+  label: string;
+  monthlySavingsUsd: number;
+  /** One-sentence, auditable explanation of how the figure was got. */
+  detail: string;
 }
 
 export interface LineCostBreakdown {
@@ -117,13 +145,43 @@ export interface LineCostBreakdown {
     monthlyCostUsd: number;
     meetsQualityBar: boolean;
   }>;
+  /**
+   * Model the lever stack prices against: the cheapest-overall
+   * downgrade pick, or the current model when no downgrade is
+   * responsible. (Stay-put option above is the downgrade-only
+   * comparison; routing/caching/batch would apply to it similarly.)
+   */
+  recommendedModel: ModelPricing;
+  /** All five levers in application order; savings sum to the total. */
+  levers: LeverSaving[];
+  /**
+   * Monthly cost after downgrade + routing + caching + batch — the
+   * savings anyone can get without Meterline.
+   */
+  optimisedMonthlyCostUsd: number;
+  /**
+   * Optimised cost with Meterline committed capacity (flat 20% off
+   * the remainder). Kept as its own figure, not folded into
+   * `optimisedMonthlyCostUsd`, so self-serve savings and
+   * Meterline-dependent savings stay honestly separated.
+   */
+  withCommittedMonthlyCostUsd: number;
 }
 
 export interface WorkloadReport {
   lines: LineCostBreakdown[];
   currentMonthlyCostUsd: number;
-  /** Current cost minus downgrade savings only (other levers land Day 3). */
+  /** After downgrade/routing/caching/batch, before committed capacity. */
   optimisedMonthlyCostUsd: number;
+  /** Optimised cost with Meterline's flat 20% committed discount. */
+  withCommittedMonthlyCostUsd: number;
+  /** Per-lever totals across all lines, in application order. */
+  leverTotals: LeverSaving[];
+  /** Savings from the four self-serve levers (excludes committed). */
+  selfServeMonthlySavingsUsd: number;
+  /** Savings from Meterline committed capacity alone. */
+  committedMonthlySavingsUsd: number;
+  /** Total monthly savings including committed capacity. */
   monthlySavingsUsd: number;
   annualSavingsUsd: number;
 }
