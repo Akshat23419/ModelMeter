@@ -5,7 +5,8 @@ import type { ProviderId } from "@/lib/types";
 /**
  * ModelMeter landing + calculator.
  * Hero -> workload form -> results -> auditable pricing table.
- * Plain-English intake lands Day 4, lead capture/share Day 5.
+ * Plain-English intake (Day 4) sits above the manual form;
+ * lead capture/share land Day 5.
  */
 export default function Home() {
   const providers = Object.keys(PROVIDER_LABELS) as ProviderId[];
