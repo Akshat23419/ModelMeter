@@ -23,6 +23,19 @@ const QUALITY_LABELS: Record<QualityRequirement, string> = {
   "cheapest-that-works": "Cheapest that works",
 };
 
+export type InferredByLineId = Record<string, string[]>;
+
+function InferredBadge() {
+  return (
+    <span
+      title="The AI inferred this value — check it"
+      className="ml-1.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-px align-middle text-[10px] font-medium tracking-normal text-amber-800 normal-case"
+    >
+      inferred
+    </span>
+  );
+}
+
 const inputClass =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 tabular-nums outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20";
 const labelClass = "block text-xs font-medium tracking-wide text-zinc-500 uppercase";
@@ -34,11 +47,13 @@ function NumberField(props: {
   min?: number;
   step?: number;
   onChange: (value: number) => void;
+  inferred?: boolean;
 }) {
   return (
     <div>
       <label htmlFor={props.id} className={labelClass}>
         {props.label}
+        {props.inferred && <InferredBadge />}
       </label>
       <input
         id={props.id}
@@ -61,11 +76,13 @@ function ShareSlider(props: {
   hint: string;
   value: number;
   onChange: (value: number) => void;
+  inferred?: boolean;
 }) {
   return (
     <div>
       <label htmlFor={props.id} className={labelClass}>
         {props.label} — {Math.round(props.value * 100)}%
+        {props.inferred && <InferredBadge />}
       </label>
       <input
         id={props.id}
@@ -88,12 +105,18 @@ function ShareSlider(props: {
 export function WorkloadForm(props: {
   lines: WorkloadLine[];
   onChange: (lines: WorkloadLine[]) => void;
+  /** Fields the AI inferred, per line id — marked until the user edits. */
+  inferredByLineId?: InferredByLineId;
+  onEditField?: (lineId: string, field: string) => void;
 }) {
   const { lines, onChange } = props;
 
   function update(id: string, patch: Partial<WorkloadLine>) {
+    for (const field of Object.keys(patch)) props.onEditField?.(id, field);
     onChange(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   }
+  const inferred = (line: WorkloadLine, field: string) =>
+    props.inferredByLineId?.[line.id]?.includes(field) ?? false;
 
   function addLine() {
     onChange([
@@ -145,6 +168,7 @@ export function WorkloadForm(props: {
                 onChange={(e) => update(line.id, { label: e.target.value })}
                 className="w-full max-w-xs rounded-md border border-transparent px-2 py-1 text-base font-medium text-zinc-900 outline-none transition hover:border-zinc-200 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20"
               />
+              {inferred(line, "label") && <InferredBadge />}
               <button
                 type="button"
                 onClick={() => removeLine(line.id)}
@@ -159,6 +183,7 @@ export function WorkloadForm(props: {
               <div className="sm:col-span-2 lg:col-span-1">
                 <label htmlFor={`${line.id}-model`} className={labelClass}>
                   Current model
+                  {inferred(line, "currentModelId") && <InferredBadge />}
                 </label>
                 <select
                   id={`${line.id}-model`}
@@ -184,6 +209,7 @@ export function WorkloadForm(props: {
               <div>
                 <label htmlFor={`${line.id}-task`} className={labelClass}>
                   Task type
+                  {inferred(line, "taskType") && <InferredBadge />}
                 </label>
                 <select
                   id={`${line.id}-task`}
@@ -204,6 +230,7 @@ export function WorkloadForm(props: {
               <div>
                 <label htmlFor={`${line.id}-quality`} className={labelClass}>
                   Quality requirement
+                  {inferred(line, "qualityRequirement") && <InferredBadge />}
                 </label>
                 <select
                   id={`${line.id}-quality`}
@@ -231,6 +258,7 @@ export function WorkloadForm(props: {
                 value={line.requestsPerMonth}
                 step={1000}
                 onChange={(v) => update(line.id, { requestsPerMonth: v })}
+                inferred={inferred(line, "requestsPerMonth")}
               />
               <NumberField
                 id={`${line.id}-input`}
@@ -238,6 +266,7 @@ export function WorkloadForm(props: {
                 value={line.avgInputTokens}
                 step={50}
                 onChange={(v) => update(line.id, { avgInputTokens: v })}
+                inferred={inferred(line, "avgInputTokens")}
               />
               <NumberField
                 id={`${line.id}-output`}
@@ -245,6 +274,7 @@ export function WorkloadForm(props: {
                 value={line.avgOutputTokens}
                 step={50}
                 onChange={(v) => update(line.id, { avgOutputTokens: v })}
+                inferred={inferred(line, "avgOutputTokens")}
               />
 
               <ShareSlider
@@ -253,6 +283,7 @@ export function WorkloadForm(props: {
                 hint="System prompt / context repeated on every request — priced at the published cache-read rate where one exists."
                 value={line.repeatedPrefixShare}
                 onChange={(v) => update(line.id, { repeatedPrefixShare: v })}
+                inferred={inferred(line, "repeatedPrefixShare")}
               />
               <ShareSlider
                 id={`${line.id}-batch`}
@@ -260,6 +291,7 @@ export function WorkloadForm(props: {
                 hint="Requests that could run as batch jobs within 24h — priced at the published batch discount where one exists."
                 value={line.batchableShare}
                 onChange={(v) => update(line.id, { batchableShare: v })}
+                inferred={inferred(line, "batchableShare")}
               />
             </div>
           </fieldset>

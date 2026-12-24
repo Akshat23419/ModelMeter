@@ -4,8 +4,10 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { analyseWorkload } from "@/lib/cost-engine";
 import { MODELS } from "@/lib/pricing";
 import type { WorkloadLine, WorkloadReport } from "@/lib/types";
+import type { ExtractedLine } from "@/lib/intake";
+import { PlainEnglishIntake } from "./PlainEnglishIntake";
 import { Results } from "./Results";
-import { WorkloadForm } from "./WorkloadForm";
+import { WorkloadForm, type InferredByLineId } from "./WorkloadForm";
 
 const STORAGE_KEY = "modelmeter.workload.v1";
 
@@ -104,6 +106,38 @@ export function Calculator() {
   );
   const [editedLines, setEditedLines] = useState<WorkloadLine[] | null>(null);
   const lines = editedLines ?? storedLines;
+  // AI-extracted lines wait here for review/editing; costs are only
+  // calculated after the user applies them (brief: review before
+  // calculating). Inferred fields stay marked until edited.
+  const [draft, setDraft] = useState<{
+    lines: WorkloadLine[];
+    mode: "llm" | "mock";
+  } | null>(null);
+  const [inferredByLineId, setInferredByLineId] =
+    useState<InferredByLineId>({});
+
+  function handleExtracted(extracted: ExtractedLine[], mode: "llm" | "mock") {
+    const draftLines = extracted.map(({ inferredFields, ...line }) => {
+      void inferredFields;
+      return { ...line, id: crypto.randomUUID() };
+    });
+    setInferredByLineId(
+      Object.fromEntries(
+        extracted.map((line, i) => [draftLines[i].id, line.inferredFields]),
+      ),
+    );
+    setDraft({ lines: draftLines, mode });
+  }
+
+  function handleEditField(lineId: string, field: string) {
+    setInferredByLineId((prev) => {
+      if (!prev[lineId]?.includes(field)) return prev;
+      return {
+        ...prev,
+        [lineId]: prev[lineId].filter((f) => f !== field),
+      };
+    });
+  }
 
   function setLines(next: WorkloadLine[]) {
     setEditedLines(next);
@@ -130,9 +164,58 @@ export function Calculator() {
   }, [lines]);
 
   return (
-    <>
-      <WorkloadForm lines={lines} onChange={setLines} />
-      <Results lines={lines} report={report} error={error} />
-    </>
+    <div className="space-y-10">
+      <PlainEnglishIntake onExtracted={handleExtracted} />
+      {draft && (
+        <div
+          role="status"
+          className="rounded-xl border border-teal-700/30 bg-teal-50 p-5"
+        >
+          <p className="font-medium text-teal-900">
+            Review the extracted lines before calculating
+            {draft.mode === "mock" &&
+              " (simulated extraction — LLM_MOCK is on, no AI was called)"}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-teal-900/80">
+            Fields marked <strong>inferred</strong> were estimated by the
+            AI — check them, edit anything wrong, then apply. Your
+            current workload is untouched until you do.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLines(draft.lines);
+                setDraft(null);
+              }}
+              className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-800 focus:ring-2 focus:ring-teal-700/40 focus:outline-none"
+            >
+              Apply these lines &amp; calculate
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(null);
+                setInferredByLineId({});
+              }}
+              className="rounded-md border border-teal-700/40 bg-white px-4 py-2 text-sm font-medium text-teal-900 transition hover:bg-teal-100/60 focus:ring-2 focus:ring-teal-700/30 focus:outline-none"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
+      <WorkloadForm
+        lines={draft ? draft.lines : lines}
+        onChange={
+          draft
+            ? (next) => setDraft({ ...draft, lines: next })
+            : setLines
+        }
+        inferredByLineId={inferredByLineId}
+        onEditField={handleEditField}
+      />
+      {!draft && <Results lines={lines} report={report} error={error} />}
+    </div>
   );
 }
