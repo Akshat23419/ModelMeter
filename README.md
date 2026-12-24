@@ -18,16 +18,17 @@ reads clearly in a tweet, a Hacker News title, and a share preview.
 
 ## Status
 
-Day 3 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
+Day 4 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
 Next.js + TypeScript scaffold, verified pricing catalogue for six
 providers, deterministic cost engine with all five savings levers
 (downgrade, routing, prompt caching, batch, Meterline committed
 capacity — applied in that order, each only on the remainder, so
 nothing double-counts), tests, CI, multi-line workload form with
-reload persistence, and results showing both provider options per
-line plus a lever contribution chart. The plain-English intake, lead
-capture and shareable reports land over the next three days — see
-BUILD_LOG.md.
+reload persistence, results showing both provider options per line
+plus a lever contribution chart, and plain-English intake: describe
+your workload, AI extracts structured lines, you review/edit them
+(inferred values marked) before anything is calculated. Lead capture
+and shareable reports land over the next two days — see BUILD_LOG.md.
 
 ## Quick start
 
@@ -40,19 +41,35 @@ npm run build
 ```
 
 Deploy: import the repo into Vercel (framework preset Next.js, root
-directory `.`), set the environment variables below, deploy. No
-secrets are needed for the Day 3 build.
+directory `.`), set the environment variables below, deploy. With no
+variables set the app still runs — manual form only, AI intake
+reports itself unconfigured. For a local AI-intake demo without a
+key, run `LLM_MOCK=1 npm run dev` (simulated extraction, labelled
+in the UI; never enable in production).
 
 ## Environment variables
 
-None required yet. Planned (Day 4–5), server-side only, never in the
-client bundle:
+None required — the calculator works with AI off. Server-side only,
+never in the client bundle (see `.env.example`):
 
 | Variable | Purpose |
 |---|---|
-| `LLM_API_KEY` | Plain-English workload intake (server route only) |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage |
-| `RESEND_API_KEY` | Transactional email with the report link |
+| `LLM_API_KEY` | Plain-English intake key (server route only). Unset = AI intake disabled, manual form only |
+| `LLM_BASE_URL` | OpenAI-compatible endpoint (default `https://api.openai.com/v1`) |
+| `LLM_MODEL` | Extraction model (default `gpt-6-luna`, cheapest tier-1 in our catalogue) |
+| `LLM_INPUT_USD_PER_MTOK` / `LLM_OUTPUT_USD_PER_MTOK` | That model's list prices, for the daily-cap math |
+| `LLM_DAILY_CAP_USD` | Optional; lowers the hard $5/day cap (values above 5 clamp to 5) |
+| `LLM_MOCK` | `1` = deterministic simulated extraction for local dev/review, labelled in UI |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage (Day 5) |
+| `RESEND_API_KEY` | Transactional email with the report link (Day 5) |
+
+Abuse protection on `/api/intake`: 2,000-character input cap,
+10 extractions/hour/IP, and a hard $5/day spend budget reserved at
+worst-case cost before each provider call; when the cap is hit the
+endpoint returns 429 and the UI falls back to the manual form.
+State is in-memory per server instance (documented limitation;
+production would use a shared store such as Upstash/KV, plus a
+$5/day hard limit on the provider key itself).
 
 ## How it works
 
@@ -62,8 +79,11 @@ client bundle:
   PRICING_SOURCES.md.
 - `src/lib/cost-engine.ts` — deterministic arithmetic only. An LLM is
   used in exactly one place (turning a plain-English workload
-  description into structured lines, Day 4); cost calculation and
+  description into structured lines); cost calculation and
   recommendations are plain code so they can be audited and tested.
+- `src/lib/intake.ts` / `intake-llm.ts` / `abuse-protection.ts` —
+  intake schema validation, the server-side provider call (full
+  prompt in PROMPTS.md), and rate limit + daily spend cap.
 - `src/lib/types.ts` — workload lines, task types, quality tiers.
 - `src/components/` — workload form, results, and the calculator that
   wires them to the engine with browser persistence.
@@ -115,6 +135,11 @@ walkthrough, and have reviewed daily since:
   committed discount is shown as its own line, not folded into
   optimised spend, so self-serve savings stay separate from
   Meterline-dependent savings.
+- **AI intake proposes, human disposes (Day 4):** extracted lines
+  wait in a review state with inferred fields badged; costs calculate
+  only after the user applies them. Every AI failure falls back to
+  the manual form. Cheapest tier-1 model for extraction, hard
+  $5/day cap reserved before each call.
 - **Design:** professional, restrained UI — white/near-black, one teal
   accent, tabular numbers, no gradients, stock imagery or decorative
   clutter. A cost tool asking for trust should look like it can be

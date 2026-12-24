@@ -120,3 +120,39 @@ write access remains 403).
 editable extracted fields, inferred-value marking, manual fallback,
 rate limiting and a hard daily spend cap; LLM-output validation
 tests. Customer conversations continue.
+
+## Day 4 — 2026-12-24
+
+**Hours worked:** ~2 (estimate — adjust to actual)
+**Shipped today:** Plain-English intake, the one place an LLM is used:
+a text box posts to a server route (`/api/intake`) that calls an
+OpenAI-compatible endpoint (env-configured; default GPT-6 Luna, the
+cheapest tier-1 model in our own catalogue, because extraction is
+classification-shaped, not reasoning) with JSON mode, temperature 0
+and a 15s timeout. Output is schema-validated in code against the
+catalogue, task/quality enums and the engine's numeric ranges;
+extracted lines wait in a review state with inferred fields badged,
+editable, and costs are calculated only after the user applies them.
+Every failure — no API key, provider down/timeout, malformed JSON,
+schema violation — falls back to the manual form with a clear
+message; the tool works with AI off. Abuse protection: 2,000-char
+input cap, 10 extractions/hour/IP, and a hard $5/day spend cap
+reserved at worst-case cost before each provider call (env can lower
+it, never raise it past $5). `LLM_MOCK=1` gives a deterministic,
+clearly-labelled simulated extraction so a reviewer can run the flow
+without a key. Full prompt in PROMPTS.md; 13 new tests (validation,
+mock, rate limit, daily cap) — 37 total.
+**Learned:** The trust problem in AI intake is not extraction quality,
+it is silent guessing. Marking inferred fields and refusing to
+calculate until the user applies the lines costs one extra click and
+buys the whole "deterministic math" story: the LLM proposes, the
+human disposes, the engine only ever sees reviewed numbers.
+**Stuck on:** In-memory rate-limit/budget state is per server
+instance, so across many serverless instances worst-case spend is
+cap x instances. Documented honestly in code and README; production
+fix is a shared store (Upstash/KV) behind the same interface, plus a
+$5/day hard limit on the provider key itself as backstop. No real
+key used today — deployment key decision is Day 5.
+**Tomorrow:** Lead capture with real backend + transactional email,
+shareable public report URL with dynamic OG image, deploy to Vercel.
+Customer conversations continue.
