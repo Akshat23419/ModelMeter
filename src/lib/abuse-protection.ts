@@ -110,8 +110,18 @@ export function estimateCallCostUsd(opts: {
   );
 }
 
-/** Process-wide singletons for the route handler. */
+/** Process-wide singletons for the route handlers. */
 export const intakeRateLimiter = new RateLimiter();
+/** Day 5: lead capture and share-link creation get their own buckets. */
+export const leadRateLimiter = new RateLimiter(10);
+export const reportRateLimiter = new RateLimiter(30);
+
+/** Client IP behind the platform proxy (first x-forwarded-for entry). */
+export function clientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return request.headers.get("x-real-ip") ?? "unknown";
+}
 
 function configuredCapUsd(): number {
   const raw = Number(process.env.LLM_DAILY_CAP_USD);
