@@ -13,9 +13,19 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "ModelMeter by Meterline — what is your LLM bill really costing you?";
+const description =
+  "ModelMeter by Meterline: free tool that shows what your LLM workload costs today and what downgrading, caching, batch pricing and routing would save.";
+
 export const metadata: Metadata = {
-  title: "ModelMeter by Meterline — what is your LLM bill really costing you?",
-  description: "ModelMeter by Meterline: free tool that shows what your LLM workload costs today and what downgrading, caching, batch pricing and routing would save.",
+  // Absolute OG/Twitter URLs need a base; set NEXT_PUBLIC_SITE_URL on deploy.
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  ),
+  title,
+  description,
+  openGraph: { title, description, type: "website", siteName: "ModelMeter by Meterline" },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
