@@ -18,7 +18,7 @@ reads clearly in a tweet, a Hacker News title, and a share preview.
 
 ## Status
 
-Day 4 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
+Day 5 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
 Next.js + TypeScript scaffold, verified pricing catalogue for six
 providers, deterministic cost engine with all five savings levers
 (downgrade, routing, prompt caching, batch, Meterline committed
@@ -27,8 +27,11 @@ nothing double-counts), tests, CI, multi-line workload form with
 reload persistence, results showing both provider options per line
 plus a lever contribution chart, and plain-English intake: describe
 your workload, AI extracts structured lines, you review/edit them
-(inferred values marked) before anything is calculated. Lead capture
-and shareable reports land over the next two days — see BUILD_LOG.md.
+(inferred values marked) before anything is calculated, lead capture
+after results (email + optional company/role/spend band, with a
+Meterline call offer over $1,000/mo savings and price-drop alerts
+under $50/mo), transactional report email, and shareable public
+report URLs with dynamic OG images — see BUILD_LOG.md.
 
 ## Quick start
 
@@ -43,7 +46,8 @@ npm run build
 Deploy: import the repo into Vercel (framework preset Next.js, root
 directory `.`), set the environment variables below, deploy. With no
 variables set the app still runs — manual form only, AI intake
-reports itself unconfigured. For a local AI-intake demo without a
+reports itself unconfigured, leads/reports use the in-memory
+fallback, and email reports itself unconfigured. For a local AI-intake demo without a
 key, run `LLM_MOCK=1 npm run dev` (simulated extraction, labelled
 in the UI; never enable in production).
 
@@ -60,8 +64,9 @@ never in the client bundle (see `.env.example`):
 | `LLM_INPUT_USD_PER_MTOK` / `LLM_OUTPUT_USD_PER_MTOK` | That model's list prices, for the daily-cap math |
 | `LLM_DAILY_CAP_USD` | Optional; lowers the hard $5/day cap (values above 5 clamp to 5) |
 | `LLM_MOCK` | `1` = deterministic simulated extraction for local dev/review, labelled in UI |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage (Day 5) |
-| `RESEND_API_KEY` | Transactional email with the report link (Day 5) |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage in Postgres via PostgREST (create tables with `supabase/schema.sql`). Unset = in-memory fallback for local dev/review only — lost on restart, and the API response names the backend used |
+| `RESEND_API_KEY` / `RESEND_FROM` | Transactional email with the report summary + share link. Unset = leads still save; UI says email is not configured |
+| `NEXT_PUBLIC_SITE_URL` | Public origin for absolute OG/Twitter URLs on deploy |
 
 Abuse protection on `/api/intake`: 2,000-character input cap,
 10 extractions/hour/IP, and a hard $5/day spend budget reserved at
@@ -85,8 +90,16 @@ $5/day hard limit on the provider key itself).
   intake schema validation, the server-side provider call (full
   prompt in PROMPTS.md), and rate limit + daily spend cap.
 - `src/lib/types.ts` — workload lines, task types, quality tiers.
-- `src/components/` — workload form, results, and the calculator that
-  wires them to the engine with browser persistence.
+- `src/lib/leads.ts` / `reports.ts` / `storage.ts` / `email.ts` —
+  lead validation, shareable public reports (128-bit unguessable ids;
+  payload built field-by-field so email/company can never appear in
+  a shared link, numbers recomputed server-side), Supabase-or-memory
+  storage, and Resend email. `src/app/r/[id]/` renders the public
+  report with a dynamic OG image; lead/report endpoints are
+  rate-limited per IP and leads have no public read endpoint.
+- `src/components/` — workload form, results, lead capture/share,
+  and the calculator that wires them to the engine with browser
+  persistence.
 
 ## My decisions
 
@@ -135,6 +148,14 @@ walkthrough, and have reviewed daily since:
   committed discount is shown as its own line, not folded into
   optimised spend, so self-serve savings stay separate from
   Meterline-dependent savings.
+- **No email wall, honest fallbacks (Day 5):** results come first;
+  the lead form appears after them and adapts to the answer (call
+  offer when savings are large, price-drop alerts when already
+  efficient). Every backend degrades honestly with zero config —
+  in-memory storage and no email are stated in the API/UI, never
+  silently faked — while production is one env-var set away
+  (Supabase + Resend). Shared reports structurally cannot contain
+  lead data.
 - **AI intake proposes, human disposes (Day 4):** extracted lines
   wait in a review state with inferred fields badged; costs calculate
   only after the user applies them. Every AI failure falls back to

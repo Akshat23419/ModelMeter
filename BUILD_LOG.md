@@ -156,3 +156,41 @@ key used today — deployment key decision is Day 5.
 **Tomorrow:** Lead capture with real backend + transactional email,
 shareable public report URL with dynamic OG image, deploy to Vercel.
 Customer conversations continue.
+
+## Day 5 — 2026-12-25
+
+**Hours worked:** ~2 (estimate — adjust to actual)
+**Shipped today:** Lead capture after results (email required;
+company, role and monthly-spend band optional; copy adapts — over
+$1,000/mo savings offers a Meterline call, under $50/mo offers
+price-drop alerts instead of a sales pitch) and shareable public
+reports. Storage is an abstraction: Supabase/Postgres via PostgREST
+fetch when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set (schema
+in supabase/schema.sql, RLS on with no public policies), otherwise
+an in-memory fallback so a reviewer can run everything with zero
+config — the API response names the backend used, and the fallback's
+ephemerality is documented rather than hidden. Transactional email
+via Resend fetch when RESEND_API_KEY is set; without it leads still
+save and the UI says email is not configured. Share links are
+128-bit unguessable ids (/r/[id]); the public payload is built
+field-by-field from workload + engine output and numbers are
+recomputed server-side, so email/company structurally cannot appear
+in a shared report (tested, plus a recursive strip on read as
+defence in depth). Dynamic OG image per report with the savings
+numbers, Twitter/X card metadata, site-level OG image. Lead and
+report endpoints rate-limited per IP; leads have no public read
+endpoint. 12 new tests — 49 total.
+**Learned:** The privacy property worth having is structural, not
+procedural. If the public payload type has no email field and is
+built field-by-field, there is no filter to forget; the recursive
+strip on read is then just belt-and-braces. Same for trust in
+numbers: recomputing server-side means a tampered client cannot mint
+a share link claiming fake savings.
+**Stuck on:** Nothing blocked, but two honest limits: in-memory
+fallback does not survive restarts or span serverless instances
+(production needs the Supabase env set), and no real keys were used
+today — deployment decisions (LLM key + $5/day provider limit,
+Supabase project, Resend key + verified domain) are still to make
+before the live URL goes in the submission.
+**Tomorrow:** Polish, Lighthouse, screenshots, demo video, remaining
+Markdown deliverables, re-verify pricing, deploy, submit.
