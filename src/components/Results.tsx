@@ -1,6 +1,7 @@
 "use client";
 
 import { formatUsd } from "@/lib/format";
+import { LeadCapture } from "./LeadCapture";
 import { PROVIDER_LABELS } from "@/lib/pricing";
 import type {
   DowngradeOption,
@@ -381,6 +382,8 @@ export function Results(props: {
               re-checking your stack when providers reprice.
             </p>
           ) : null}
+
+          <LeadCapture lines={lines} report={report} />
 
           <div className="mt-6 space-y-5">
             {report.lines.map((result) => {
