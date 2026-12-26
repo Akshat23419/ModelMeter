@@ -29,9 +29,9 @@ export async function POST(request: Request) {
   }
   try {
     const report = buildPublicReport(body);
-    const { backend } = await saveReport(report);
+    const { backend, id } = await saveReport(report);
     return Response.json(
-      { id: report.id, path: `/r/${report.id}`, storage: backend },
+      { id, path: `/r/${id}`, storage: backend },
       { status: 201 },
     );
   } catch (e) {
