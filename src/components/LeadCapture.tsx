@@ -158,7 +158,7 @@ export function LeadCapture(props: {
         </div>
         <div>
           <label htmlFor="lead-company" className={labelClass}>
-            Company <span className="font-normal text-zinc-400">(optional)</span>
+            Company <span className="font-normal text-zinc-600">(optional)</span>
           </label>
           <input
             id="lead-company"
@@ -171,7 +171,7 @@ export function LeadCapture(props: {
         </div>
         <div>
           <label htmlFor="lead-role" className={labelClass}>
-            Role <span className="font-normal text-zinc-400">(optional)</span>
+            Role <span className="font-normal text-zinc-600">(optional)</span>
           </label>
           <input
             id="lead-role"
@@ -184,7 +184,7 @@ export function LeadCapture(props: {
         </div>
         <div>
           <label htmlFor="lead-spend" className={labelClass}>
-            Monthly LLM spend <span className="font-normal text-zinc-400">(optional)</span>
+            Monthly LLM spend <span className="font-normal text-zinc-600">(optional)</span>
           </label>
           <select
             id="lead-spend"
