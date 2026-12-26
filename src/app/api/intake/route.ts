@@ -1,7 +1,10 @@
+export const maxDuration = 90;
+
 import {
   estimateCallCostUsd,
   intakeDailyBudget,
   intakeRateLimiter,
+  settlementActualUsd,
 } from "@/lib/abuse-protection";
 import {
   IntakeValidationError,
@@ -14,6 +17,7 @@ import {
   callIntakeLlm,
   llmConfigFromEnv,
   LlmUnavailableError,
+  MAX_LLM_ATTEMPTS,
   MAX_OUTPUT_TOKENS,
 } from "@/lib/intake-llm";
 import { mockExtract } from "@/lib/intake-mock";
@@ -98,12 +102,19 @@ export async function POST(request: Request) {
       // Simulated extraction, explicitly labelled in the response/UI.
       lines = validateIntakeOutput({ lines: mockExtract(description) });
     } else {
-      const reservedUsd = estimateCallCostUsd({
+      const perAttemptReservedUsd = estimateCallCostUsd({
         descriptionChars: description.length,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         inputUsdPerMTok: config!.inputUsdPerMTok,
         outputUsdPerMTok: config!.outputUsdPerMTok,
       });
+      // Reserve the worst case for the first attempt AND its plain
+      // fallback retry before calling, so the retry can never push
+      // spend past the hard $5/day cap. settle() below refunds the
+      // unused part when usage is reported (including the whole
+      // retry reservation when the first attempt succeeds), so
+      // nothing is double-counted.
+      const reservedUsd = perAttemptReservedUsd * MAX_LLM_ATTEMPTS;
       if (!intakeDailyBudget.reserve(reservedUsd)) {
         return errorResponse(
           429,
@@ -116,7 +127,14 @@ export async function POST(request: Request) {
         const actualUsd =
           (result.inputTokens / 1_000_000) * config!.inputUsdPerMTok +
           (result.outputTokens / 1_000_000) * config!.outputUsdPerMTok;
-        intakeDailyBudget.settle(reservedUsd, actualUsd);
+        intakeDailyBudget.settle(
+          reservedUsd,
+          settlementActualUsd({
+            perAttemptReservedUsd,
+            attemptsUsed: result.attempts,
+            successfulCallActualUsd: actualUsd,
+          }),
+        );
       }
       lines = parseIntakeJson(result.content);
     }
