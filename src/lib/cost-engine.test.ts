@@ -234,11 +234,12 @@ describe("lever stack (Day 3)", () => {
     expect(analyseLine(tagging).optimisedMonthlyCostUsd).toBeCloseTo(8.5);
   });
 
-  it("OpenAI batch is 40% (background rate), not an assumed 50%", () => {
+  it("OpenAI batch is the published 50% Batch API rate", () => {
     // Must-stay-frontier chat on Astra ($1,280): downgrade to GPT-6.2
     // Sol ($320), routing refused (frontier), caching 48M repeated
     // tokens x ($2.00 - $0.10) = $91.20, batch 50% of the $228.80
-    // remainder at OpenAI's real 40% = $45.76.
+    // remainder at OpenAI's published 50% Batch API discount = $57.20.
+    // (Background requests are 30%/40% off, but batchable means 24h.)
     const frontier: WorkloadLine = {
       ...supportBot,
       id: "frontier",
@@ -247,7 +248,7 @@ describe("lever stack (Day 3)", () => {
     };
     expect(lever(frontier, "routing").monthlySavingsUsd).toBe(0);
     expect(lever(frontier, "caching").monthlySavingsUsd).toBeCloseTo(91.2);
-    expect(lever(frontier, "batch").monthlySavingsUsd).toBeCloseTo(45.76);
+    expect(lever(frontier, "batch").monthlySavingsUsd).toBeCloseTo(57.2);
   });
 
   it("routing assumes no easy share for agentic work", () => {

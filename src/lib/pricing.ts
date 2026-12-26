@@ -1,8 +1,8 @@
 import type { ModelPricing, ProviderId } from "./types";
 
 /**
- * Published list prices, USD per 1M tokens, checked 2026-12-21 against
- * each provider's official pricing page. Every figure traces to
+ * Published list prices, USD per 1M tokens, checked 2026-12-21 and
+ * re-verified 2026-12-26 against each provider's official pricing page. Every figure traces to
  * PRICING_SOURCES.md at the repo root — if a price here changes, update
  * that file in the same commit.
  *
@@ -21,7 +21,7 @@ import type { ModelPricing, ProviderId } from "./types";
  * - Gemini 3.8 Flash doubles on 2027-01-01; stored price is the rate in
  *   force during the submission week, flagged in `note`.
  */
-export const PRICING_CHECKED_ON = "2026-12-21";
+export const PRICING_CHECKED_ON = "2026-12-26";
 
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   openai: "OpenAI",
@@ -36,8 +36,11 @@ export const MODELS: ModelPricing[] = [
   // ---- OpenAI -------------------------------------------------------------
   // Current GPT-6 lineup on the official pricing page (short-context
   // standard rates; long-context rates are 2x input / 1.5x output).
-  // Background ("batch") requests: 30% off for 2-hour, 40% off for
-  // 8-hour completion; batchDiscount stores the 8-hour figure.
+  // Batch API (24-hour window) rates are exactly half of standard on
+  // the official pricing page, so batchDiscount is 0.5. Background
+  // requests are a separate, smaller discount (30% off for 2-hour,
+  // 40% off for 8-hour completion) and are not what the batch lever
+  // models, since batchableShare means "can wait up to 24h".
   {
     id: "openai/gpt-6.3-astra",
     provider: "openai",
@@ -47,7 +50,7 @@ export const MODELS: ModelPricing[] = [
     outputPerMTok: 40.0,
     cacheReadPerMTok: 0.4,
     cacheWritePerMTok: 10.0,
-    batchDiscount: 0.4,
+    batchDiscount: 0.5,
     note: "Flagship. Long-context rate $16 / $60. Cache write is the 30-minute rate.",
   },
   {
@@ -59,7 +62,7 @@ export const MODELS: ModelPricing[] = [
     outputPerMTok: 10.0,
     cacheReadPerMTok: 0.1,
     cacheWritePerMTok: 2.5,
-    batchDiscount: 0.4,
+    batchDiscount: 0.5,
     note: "Long-context rate $4 / $15. Cache write is the 30-minute rate.",
   },
   {
@@ -71,7 +74,7 @@ export const MODELS: ModelPricing[] = [
     outputPerMTok: 5.0,
     cacheReadPerMTok: 0.05,
     cacheWritePerMTok: 1.25,
-    batchDiscount: 0.4,
+    batchDiscount: 0.5,
     note: "Mid-tier. Long-context rate $2 / $7.50.",
   },
   {
@@ -83,7 +86,7 @@ export const MODELS: ModelPricing[] = [
     outputPerMTok: 0.5,
     cacheReadPerMTok: 0.01,
     cacheWritePerMTok: 0.125,
-    batchDiscount: 0.4,
+    batchDiscount: 0.5,
     note: "Smallest. Long-context rate $0.20 / $0.75.",
   },
 

@@ -110,6 +110,32 @@ export function estimateCallCostUsd(opts: {
   );
 }
 
+/**
+ * Actual spend to settle a reservation against, when a request may
+ * have taken a fallback retry (Day 6). The route reserves the
+ * worst-case cost of every attempt up front, so the cap is hard
+ * before the first call. On success only the successful call is
+ * settled down to its real usage; each failed attempt stays counted
+ * at its full worst-case reservation, because a timed-out attempt
+ * may still have been billed. With no retry this is just the real
+ * usage — the unused retry reservation is refunded by settle(), so
+ * a single-attempt request is never double-counted.
+ */
+export function settlementActualUsd(opts: {
+  perAttemptReservedUsd: number;
+  attemptsUsed: number;
+  successfulCallActualUsd: number;
+}): number {
+  const nonNegative = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const attemptsUsed = Number.isFinite(opts.attemptsUsed)
+    ? Math.max(1, Math.floor(opts.attemptsUsed))
+    : 1;
+  return (
+    (attemptsUsed - 1) * nonNegative(opts.perAttemptReservedUsd) +
+    nonNegative(opts.successfulCallActualUsd)
+  );
+}
+
 /** Process-wide singletons for the route handlers. */
 export const intakeRateLimiter = new RateLimiter();
 /** Day 5: lead capture and share-link creation get their own buckets. */
