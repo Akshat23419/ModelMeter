@@ -194,3 +194,41 @@ Supabase project, Resend key + verified domain) are still to make
 before the live URL goes in the submission.
 **Tomorrow:** Polish, Lighthouse, screenshots, demo video, remaining
 Markdown deliverables, re-verify pricing, deploy, submit.
+
+## Day 6 — 2026-12-26
+
+**Hours worked:** ~3 (estimate — adjust to actual)
+**Shipped today:** The remaining submission documentation, verified
+against the actual code before copying into the repo root:
+ARCHITECTURE.md (stack justification, Mermaid data-flow diagram,
+LLM cost/latency bounds, scaling to 10,000 reports/day),
+MODEL_TIERS.md (20 models, 6 providers, per-task quality floors),
+TESTS.md (all 57 tests across the engine, intake validation and
+shareable reports), GTM.md, UNIT_ECONOMICS.md (assumptions labelled
+as illustrative), METRICS.md and LANDING_COPY.md (copy as shipped).
+RETRO.md written with honest AI-tool disclosure and the real cases
+where review caught the AI being wrong (stale OpenAI pricing in the
+Day 1 catalogue draft; the CI `LayoutProps` type failure).
+CUSTOMER_CONVERSATIONS.md added as a template only — the three
+real conversations are mine to fill in from my notes, nothing
+invented. README updated with the live URL
+(https://modelmeter-eta.vercel.app) and Day 6 status. Also today:
+plain-English intake fix for the live "unavailable" failure,
+Lighthouse mobile check on the deployed URL, and screenshots for
+the submission.
+**Learned:** Documentation drifts from code the same way pricing
+drifts from providers. Verifying the drafts against the repo caught
+real inaccuracies — most notably the invariant sweep is 720
+combinations (20 models x 6 tasks x 3 quality requirements x 2
+share extremes), not the 1,440 first written down, and one
+landing-copy button label did not match the shipped UI. Writing the
+docs from the code, then re-checking them against it, is the same
+discipline as the pricing sources.
+**Stuck on:** Customer conversation write-ups still depend on my
+contacts' replies, and the demo video is still to record before
+submission. Pricing was re-verified today, 2026-12-26 (Gemini 3.8
+Flash's introductory rate still doubles on 2027-01-01).
+**Tomorrow:** Final audit (lint, type-check, tests, production
+build, CI green, live links checked), fill in the customer
+conversations, record the demo video, submit with buffer ahead of
+the 27 Dec 11:59 PM IST deadline.

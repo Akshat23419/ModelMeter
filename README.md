@@ -14,11 +14,12 @@ such as BillTrim and TokenTally: it keeps the Meterline brand connection
 while naming the job the tool does — metering model spend. It also
 reads clearly in a tweet, a Hacker News title, and a share preview.
 
-**Live URL:** _to be added on deploy (Day 5)_ · **Demo video:** _Day 6_
+**Live URL:** https://modelmeter-eta.vercel.app · **Demo video:** _to be recorded before submission_
 
 ## Status
 
-Day 5 of a 6-day build (deadline 27 Dec 2026). Shipped so far:
+Day 6 of a 6-day build (deadline 27 Dec 2026), deployed live at
+https://modelmeter-eta.vercel.app. Shipped so far:
 Next.js + TypeScript scaffold, verified pricing catalogue for six
 providers, deterministic cost engine with all five savings levers
 (downgrade, routing, prompt caching, batch, Meterline committed
@@ -31,7 +32,10 @@ your workload, AI extracts structured lines, you review/edit them
 after results (email + optional company/role/spend band, with a
 Meterline call offer over $1,000/mo savings and price-drop alerts
 under $50/mo), transactional report email, and shareable public
-report URLs with dynamic OG images — see BUILD_LOG.md.
+report URLs with dynamic OG images, and the Day 6 documentation set
+(ARCHITECTURE.md, MODEL_TIERS.md, TESTS.md, GTM.md,
+UNIT_ECONOMICS.md, METRICS.md, LANDING_COPY.md, RETRO.md) — see
+BUILD_LOG.md.
 
 ## Quick start
 
@@ -103,12 +107,14 @@ $5/day hard limit on the provider key itself).
 
 ## My decisions
 
-(Five trade-offs with reasoning land here on Day 6, per the brief.
-Early ones: Next.js for server routes + dynamic OG images in one
-deployable; TypeScript because pricing/tier data is exactly the kind
-of shape that silently rots without types; Together AI for the
+Stack trade-offs: Next.js for server routes + dynamic OG images in
+one deployable; TypeScript because pricing/tier data is exactly the
+kind of shape that silently rots without types; Together AI for the
 open-weight slot, using its current serverless lineup (Kimi K3,
-Kimi K3.1 Pro, GLM-5.3-Flash).)
+Kimi K3.1 Pro, GLM-5.3-Flash); deterministic engine with the LLM
+only at the intake edge; zero-config degradation (in-memory
+storage, email unconfigured) so a reviewer can run everything
+without keys. Full reasoning in ARCHITECTURE.md.
 
 Product calls I made on 2026-12-21 after reviewing the cost-engine
 walkthrough, and have reviewed daily since:
@@ -132,7 +138,7 @@ walkthrough, and have reviewed daily since:
   Implemented in the engine as `downgrade` +
   `sameProviderAlternative` (with explicit extra-cost / savings-
   shortfall fields); the results UI presents both from Day 2.
-  Full architecture write-up lands in ARCHITECTURE.md on Day 6.
+  Full architecture write-up is in ARCHITECTURE.md.
 
 - **Lever order and assumptions (Day 3):** downgrade → routing →
   caching → batch → committed capacity last, each discounting only
@@ -141,8 +147,9 @@ walkthrough, and have reviewed daily since:
   easy enough for a tier-1 model, 40% for summarisation/RAG/code,
   0% for agentic or must-stay-frontier lines. Caching uses published
   cache-read rates (write cost excluded as amortised); batch uses
-  published batch discounts (OpenAI 40% background rate, not an
-  assumed 50%); where a provider publishes no cache/batch rate that
+  published batch discounts (OpenAI's Batch API is a published 50%,
+  re-verified 2026-12-26); where a provider publishes no cache/batch
+  rate that
   traffic earns $0 from the lever. DeepSeek is priced at a
   peak/off-peak blend (~1.208x off-peak). Meterline's flat 20%
   committed discount is shown as its own line, not folded into

@@ -12,12 +12,20 @@ by env (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`). Default model is
 GPT-6 Luna — the cheapest tier-1 model in our own catalogue
 ($0.10 in / $0.50 out per 1M tokens) — because extraction is a
 classification-shaped task, not reasoning. Temperature 0,
-`max_tokens` 1200, JSON-object response format, 15s timeout. On any
-failure (timeout, provider error, invalid JSON, schema violation) the
-UI falls back to the manual form with a clear message; the tool works
-with AI turned off entirely (no key = manual only). Abuse protection:
+`max_tokens` 1200, `reasoning_effort` "low" (thinking models should
+not spend the timeout reasoning over extraction), JSON-object
+response format, 30s timeout per attempt. If the provider call
+fails (timeout, HTTP error, non-JSON/empty response), it is retried
+exactly once with `reasoning_effort` and the JSON-object response
+format stripped, in case the provider rejects either parameter;
+only the HTTP status and error code/type are logged server-side,
+never the error body. If the retry also fails, or the output is
+invalid JSON / fails schema validation, the UI falls back to the
+manual form with a clear message; the tool works with AI turned
+off entirely (no key = manual only). Abuse protection:
 2,000-character input cap, 10 extractions/hour/IP, and a hard
-$5/day spend reservation made before each provider call.
+$5/day spend reservation — covering the worst case of both
+attempts — made before the first provider call.
 
 ## System prompt (verbatim, catalogue list generated from pricing.ts)
 
