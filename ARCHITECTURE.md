@@ -21,8 +21,9 @@ Open Graph images — there is no separate backend to keep in sync.
   shown to the user for review with inferred fields marked, and never
   touches the money math.
 - **Zero-config degradation** — with no environment variables the app
-  still runs: manual form, in-memory lead/report storage (labelled
-  as such in API responses), email reported as unconfigured. Adding
+  still runs: manual form, in-memory leads and stateless share
+  tokens (labelled as such in API responses), email reported as
+  unconfigured. Adding
   Supabase (Postgres via PostgREST) and Resend keys upgrades
   persistence and email without code changes.
 
@@ -36,10 +37,10 @@ flowchart LR
   P -->|workload lines| E[Cost engine - deterministic]
   E --> R[Results: both provider options, lever chart]
   R -->|POST /api/leads| L[Lead capture]
-  L --> S[(Supabase or in-memory)]
+  L --> S[(Supabase or in-memory leads)]
   L --> M[Resend report email]
   R -->|POST /api/reports| S
-  S -->|unguessable id| SR[Public /r/id report + OG image]
+  S -->|stored id or stateless token| SR[Public /r/id report + OG image]
 ```
 
 1. The user enters workload lines (model, monthly input/output
@@ -57,11 +58,15 @@ flowchart LR
 4. Results show, per line, the cheapest responsible model overall
    *and* the cheapest responsible model within the user's current
    provider, with the cost of staying put stated explicitly.
-5. Only after results does the lead form appear. A saved report gets
-   a 128-bit unguessable id; the public payload is built
-   field-by-field so email/company can never appear in a shared
-   link, and numbers are recomputed server-side rather than trusted
-   from the client.
+5. Only after results does the lead form appear. With Supabase
+   configured a saved report gets a 128-bit unguessable stored id;
+   without it, the id is a stateless token carrying the validated
+   workload lines (an in-memory id 404s on serverless deploys when
+   the share-link request lands on a different instance than the
+   one that created it — found live on Day 6). Either way the
+   public payload is built field-by-field so email/company can
+   never appear in a shared link, and numbers are recomputed
+   server-side rather than trusted from the client or the token.
 
 ## LLM cost and latency bounds
 

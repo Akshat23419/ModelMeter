@@ -50,8 +50,9 @@ npm run build
 Deploy: import the repo into Vercel (framework preset Next.js, root
 directory `.`), set the environment variables below, deploy. With no
 variables set the app still runs — manual form only, AI intake
-reports itself unconfigured, leads/reports use the in-memory
-fallback, and email reports itself unconfigured. For a local AI-intake demo without a
+reports itself unconfigured, leads use the in-memory fallback,
+share links become stateless tokens, and email reports itself
+unconfigured. For a local AI-intake demo without a
 key, run `LLM_MOCK=1 npm run dev` (simulated extraction, labelled
 in the UI; never enable in production).
 
@@ -68,7 +69,7 @@ never in the client bundle (see `.env.example`):
 | `LLM_INPUT_USD_PER_MTOK` / `LLM_OUTPUT_USD_PER_MTOK` | That model's list prices, for the daily-cap math |
 | `LLM_DAILY_CAP_USD` | Optional; lowers the hard $5/day cap (values above 5 clamp to 5) |
 | `LLM_MOCK` | `1` = deterministic simulated extraction for local dev/review, labelled in UI |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage in Postgres via PostgREST (create tables with `supabase/schema.sql`). Unset = in-memory fallback for local dev/review only — lost on restart, and the API response names the backend used |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage in Postgres via PostgREST (create tables with `supabase/schema.sql`). Unset = leads in-memory (local dev/review only, lost on restart) and share links become stateless tokens that resolve on any instance; the API response names the backend used |
 | `RESEND_API_KEY` / `RESEND_FROM` | Transactional email with the report summary + share link. Unset = leads still save; UI says email is not configured |
 | `NEXT_PUBLIC_SITE_URL` | Public origin for absolute OG/Twitter URLs on deploy |
 
@@ -95,10 +96,12 @@ $5/day hard limit on the provider key itself).
   prompt in PROMPTS.md), and rate limit + daily spend cap.
 - `src/lib/types.ts` — workload lines, task types, quality tiers.
 - `src/lib/leads.ts` / `reports.ts` / `storage.ts` / `email.ts` —
-  lead validation, shareable public reports (128-bit unguessable ids;
-  payload built field-by-field so email/company can never appear in
-  a shared link, numbers recomputed server-side), Supabase-or-memory
-  storage, and Resend email. `src/app/r/[id]/` renders the public
+  lead validation, shareable public reports (128-bit unguessable
+  stored ids with Supabase, or self-contained stateless tokens
+  without it — an in-memory id 404s when a serverless share-link
+  request lands on a different instance; payload built field-by-field
+  so email/company can never appear in a shared link, numbers
+  recomputed server-side on every read), and Resend email. `src/app/r/[id]/` renders the public
   report with a dynamic OG image; lead/report endpoints are
   rate-limited per IP and leads have no public read endpoint.
 - `src/components/` — workload form, results, lead capture/share,
@@ -113,7 +116,8 @@ kind of shape that silently rots without types; Together AI for the
 open-weight slot, using its current serverless lineup (Kimi K3,
 Kimi K3.1 Pro, GLM-5.3-Flash); deterministic engine with the LLM
 only at the intake edge; zero-config degradation (in-memory
-storage, email unconfigured) so a reviewer can run everything
+leads, stateless share tokens, email unconfigured) so a reviewer
+can run everything
 without keys. Full reasoning in ARCHITECTURE.md.
 
 Product calls I made on 2026-12-21 after reviewing the cost-engine
@@ -159,7 +163,8 @@ walkthrough, and have reviewed daily since:
   the lead form appears after them and adapts to the answer (call
   offer when savings are large, price-drop alerts when already
   efficient). Every backend degrades honestly with zero config —
-  in-memory storage and no email are stated in the API/UI, never
+  in-memory leads, stateless share tokens and no email are stated
+  in the API/UI, never
   silently faked — while production is one env-var set away
   (Supabase + Resend). Shared reports structurally cannot contain
   lead data.

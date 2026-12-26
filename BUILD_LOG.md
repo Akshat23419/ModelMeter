@@ -203,7 +203,7 @@ against the actual code before copying into the repo root:
 ARCHITECTURE.md (stack justification, Mermaid data-flow diagram,
 LLM cost/latency bounds, scaling to 10,000 reports/day),
 MODEL_TIERS.md (20 models, 6 providers, per-task quality floors),
-TESTS.md (all 57 tests across the engine, intake validation and
+TESTS.md (all 59 tests across the engine, intake validation and
 shareable reports), GTM.md, UNIT_ECONOMICS.md (assumptions labelled
 as illustrative), METRICS.md and LANDING_COPY.md (copy as shipped).
 RETRO.md written with honest AI-tool disclosure and the real cases
@@ -215,7 +215,14 @@ invented. README updated with the live URL
 (https://modelmeter-eta.vercel.app) and Day 6 status. Also today:
 plain-English intake fix for the live "unavailable" failure,
 Lighthouse mobile check on the deployed URL, and screenshots for
-the submission.
+the submission. Evening: testing the deployed share link found it
+404ing — with no Supabase configured the report lived in one
+serverless instance's memory, so the link broke whenever the
+request landed elsewhere. Fixed with stateless share tokens as
+the zero-config fallback (validated workload in the URL, numbers
+recomputed on read, still no lead data); Supabase, when set,
+keeps short stored ids. Leads still need Supabase for real
+persistence — that part is unchanged and stated in the README.
 **Learned:** Documentation drifts from code the same way pricing
 drifts from providers. Verifying the drafts against the repo caught
 real inaccuracies — most notably the invariant sweep is 720

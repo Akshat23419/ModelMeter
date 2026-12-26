@@ -1,6 +1,6 @@
 # Tests
 
-57 tests (Vitest), run in CI on every push to `main` alongside lint
+59 tests (Vitest), run in CI on every push to `main` alongside lint
 and type-check. The suite is weighted toward the cost engine,
 because a wrong savings number is the one failure this product
 cannot afford.
@@ -63,9 +63,13 @@ cannot afford.
   ignored.
 - **Lead data never appears in the public payload**, even if sent;
   lead keys are stripped recursively.
-- Invalid workloads are rejected; storage reports the in-memory
-  backend honestly when Supabase is not configured; reports and
-  leads save and read back separately; unknown ids return null.
+- Invalid workloads are rejected; storage reports its backend
+  honestly when Supabase is not configured (leads in-memory,
+  reports as stateless tokens); reports and leads save and read
+  back separately; unknown ids return null.
+- Stateless share tokens round-trip after the in-memory store is
+  wiped (the serverless different-instance case), carry no lead
+  data, and tampered/malformed/oversized tokens are rejected.
 
 ## Running
 
