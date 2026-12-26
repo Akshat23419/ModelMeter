@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { deflateSync, inflateSync } from "node:zlib";
 import { analyseWorkload } from "./cost-engine";
 import { validateIntakeOutput } from "./intake";
 import type { WorkloadLine } from "./types";
@@ -126,4 +127,60 @@ export function stripLeadFields<T>(value: T): T {
     return out as T;
   }
   return value;
+}
+
+/**
+ * Stateless share tokens (Day 6 evening fix).
+ *
+ * The zero-config in-memory fallback cannot serve a share link on a
+ * serverless deploy: the POST and the later GET can land on
+ * different instances, so the link 404s even though creation
+ * succeeded. When Supabase is not configured, the report id is
+ * therefore a self-contained token instead: the validated workload
+ * lines (never lead data — that type has no such fields) plus a
+ * random nonce, deflated and base64url-encoded. Decoding re-runs
+ * the same schema validation and recomputes every number with the
+ * deterministic engine, so a hand-edited token can only ever show
+ * real math for whatever workload it encodes — it cannot claim
+ * savings the engine did not compute. With Supabase configured,
+ * short stored ids are used as before and tokens still decode.
+ */
+export const REPORT_TOKEN_PREFIX = "v1_";
+const MAX_TOKEN_LENGTH = 8192;
+const MAX_TOKEN_PAYLOAD_BYTES = 64 * 1024;
+
+export function encodeReportToken(report: PublicReport): string {
+  const payload = JSON.stringify({
+    v: 1,
+    c: report.createdAt,
+    n: createReportId(),
+    l: report.lines,
+  });
+  return REPORT_TOKEN_PREFIX + deflateSync(payload).toString("base64url");
+}
+
+export function isReportToken(id: string): boolean {
+  return id.startsWith(REPORT_TOKEN_PREFIX);
+}
+
+/** Decode a stateless token, or null if it is not a valid one. */
+export function decodeReportToken(id: string): PublicReport | null {
+  if (!isReportToken(id) || id.length > MAX_TOKEN_LENGTH) return null;
+  try {
+    const raw = inflateSync(
+      Buffer.from(id.slice(REPORT_TOKEN_PREFIX.length), "base64url"),
+      { maxOutputLength: MAX_TOKEN_PAYLOAD_BYTES },
+    ).toString("utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { v, c, l } = parsed as { v?: unknown; c?: unknown; l?: unknown };
+    if (v !== 1 || typeof c !== "string" || Number.isNaN(Date.parse(c))) {
+      return null;
+    }
+    // Re-validates the lines (dropping anything lead-shaped) and
+    // recomputes the summary; throws on an invalid workload.
+    return buildPublicReport({ lines: l }, id, new Date(c));
+  } catch {
+    return null;
+  }
 }

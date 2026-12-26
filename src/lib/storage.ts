@@ -1,5 +1,11 @@
 import type { LeadInput } from "./leads";
-import { stripLeadFields, type PublicReport } from "./reports";
+import {
+  decodeReportToken,
+  encodeReportToken,
+  isReportToken,
+  stripLeadFields,
+  type PublicReport,
+} from "./reports";
 
 /**
  * Storage abstraction for leads + reports (Day 5).
@@ -10,12 +16,15 @@ import { stripLeadFields, type PublicReport } from "./reports";
  * bypasses row-level security, so it must never reach the client)
  * and create the tables with supabase/schema.sql.
  *
- * Zero-config fallback: in-memory maps on globalThis, so a reviewer
- * can clone, run, capture a lead and open a share link with no
- * accounts or keys. Honest limitation: memory is per server
- * instance and lost on restart/redeploy — fine for local dev and
- * review, NOT production persistence. The API response reports
- * which backend stored the record so this is never silent.
+ * Zero-config fallback: leads go to an in-memory map on globalThis
+ * (per server instance, lost on restart — fine for local dev and
+ * review, NOT production persistence). Reports instead become
+ * stateless tokens (see lib/reports.ts): an in-memory report id
+ * 404s on serverless deploys when the share-link GET lands on a
+ * different instance than the POST that created it, and a share
+ * link that only works sometimes is worse than a longer URL that
+ * always works. The API response reports which backend was used
+ * so none of this is silent.
  */
 
 export type StorageBackend = "supabase" | "memory";
@@ -100,9 +109,11 @@ export async function saveLead(
   return { lead: stored, backend: "memory" };
 }
 
+export type ReportBackend = "supabase" | "stateless";
+
 export async function saveReport(
   report: PublicReport,
-): Promise<{ backend: StorageBackend }> {
+): Promise<{ backend: ReportBackend; id: string }> {
   // Store only the stripped public payload — lead fields cannot ride along.
   const clean = stripLeadFields(report);
   if (supabaseConfig()) {
@@ -115,13 +126,15 @@ export async function saveReport(
         created_at: clean.createdAt,
       }),
     });
-    return { backend: "supabase" };
+    return { backend: "supabase", id: clean.id };
   }
-  memoryStore().reports.set(clean.id, clean);
-  return { backend: "memory" };
+  // No database: the id itself carries the validated workload, so
+  // the link resolves on any instance (and after redeploys).
+  return { backend: "stateless", id: encodeReportToken(clean) };
 }
 
 export async function getReport(id: string): Promise<PublicReport | null> {
+  if (isReportToken(id)) return decodeReportToken(id);
   if (supabaseConfig()) {
     const res = await supabaseRequest(
       `reports?id=eq.${encodeURIComponent(id)}&select=payload`,

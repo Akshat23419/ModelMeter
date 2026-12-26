@@ -3,6 +3,8 @@ import { LeadValidationError, validateLead } from "./leads";
 import {
   buildPublicReport,
   createReportId,
+  decodeReportToken,
+  encodeReportToken,
   stripLeadFields,
 } from "./reports";
 import {
@@ -150,30 +152,57 @@ describe("storage fallback (zero config)", () => {
 
   it("saves and reads back a report; unknown ids return null", async () => {
     const report = buildPublicReport(VALID_LINES);
-    const { backend } = await saveReport(report);
-    expect(backend).toBe("memory");
-    const fetched = await getReport(report.id);
-    expect(fetched?.id).toBe(report.id);
+    const { backend, id } = await saveReport(report);
+    // No Supabase configured: the id is a stateless token, so the
+    // link still resolves after the in-memory store is wiped —
+    // the serverless case where POST and GET hit different
+    // instances (the live 404 this fixes).
+    expect(backend).toBe("stateless");
+    __clearMemoryStoreForTests();
+    const fetched = await getReport(id);
+    expect(fetched?.id).toBe(id);
     expect(fetched?.summary.monthlySavingsUsd).toBe(
       report.summary.monthlySavingsUsd,
     );
     expect(await getReport("does-not-exist-1234")).toBeNull();
   });
 
+  it("stateless tokens round-trip with no lead data and real math", () => {
+    const report = buildPublicReport({
+      ...VALID_LINES,
+      email: "ada@example.com",
+      company: "Acme",
+    });
+    const token = encodeReportToken(report);
+    expect(token).toMatch(/^v1_[A-Za-z0-9_-]+$/);
+    const decoded = decodeReportToken(token);
+    expect(decoded?.summary).toEqual(report.summary);
+    expect(JSON.stringify(decoded)).not.toContain("ada@example.com");
+    expect(JSON.stringify(decoded)).not.toContain("Acme");
+  });
+
+  it("rejects tampered or malformed stateless tokens", () => {
+    const token = encodeReportToken(buildPublicReport(VALID_LINES));
+    expect(decodeReportToken("v1_not-a-real-token")).toBeNull();
+    expect(decodeReportToken(token.slice(0, -6))).toBeNull();
+    expect(decodeReportToken("plain-stored-id-1234")).toBeNull();
+    expect(decodeReportToken(`v1_${"A".repeat(9000)}`)).toBeNull();
+  });
+
   it("saves leads separately from reports", async () => {
     const report = buildPublicReport(VALID_LINES);
-    await saveReport(report);
+    const { id } = await saveReport(report);
     const { lead, backend } = await saveLead(
       validateLead({
         email: "ada@example.com",
         company: "Acme",
-        reportId: report.id,
+        reportId: id,
       }),
     );
     expect(backend).toBe("memory");
     expect(lead.email).toBe("ada@example.com");
     // The public report still carries no trace of the lead.
-    const fetched = await getReport(report.id);
+    const fetched = await getReport(id);
     expect(JSON.stringify(fetched)).not.toContain("ada@example.com");
     expect(JSON.stringify(fetched)).not.toContain("Acme");
   });

@@ -51,7 +51,9 @@ export class LeadValidationError extends Error {
 // Deliberately pragmatic: one @, a dot in the domain, no spaces.
 // Deliverability is proven by the transactional email, not regex.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-export const REPORT_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
+// Stored ids are 22 chars; stateless share tokens (lib/reports.ts)
+// are longer, hence the generous cap. Charset stays URL-safe only.
+export const REPORT_ID_RE = /^[A-Za-z0-9_-]{16,8192}$/;
 
 function optionalText(
   issues: string[],
