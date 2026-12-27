@@ -338,6 +338,24 @@ export function Results(props: {
             />
           </div>
 
+          {report.currentMonthlyCostUsd > 0 &&
+          report.selfServeMonthlySavingsUsd /
+            report.currentMonthlyCostUsd >
+            0.75 ? (
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+              Why is this saving so large? This workload runs frontier
+              models on work that does not need them — including
+              high-volume classification — so downgrading to the
+              cheapest model that still meets the quality bar, routing
+              the easy share to a small model, caching the repeated
+              prefix, and batching waitable traffic stack on top of
+              each other. Meterline committed capacity is shown
+              separately below and is not in the optimised figure.
+              Edit any line above and every number recomputes from
+              published list prices.
+            </p>
+          ) : null}
+
           <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-medium text-zinc-900">
