@@ -93,8 +93,9 @@ being chased in the final days, which is exactly the long-pole
 problem I should have planned around. Pricing is perishable too —
 the catalogue was checked on 21 December and re-verified on
 26 December, because prices move — one model's introductory rate
-doubles on 1 January. [Akshat: add anything else that genuinely frustrated
-you, in your own words.] Next time I would sequence the risky
+doubles on 1 January. The other frustration was tooling friction
+that had nothing to do with the product: uploads and CI queues
+eating time on the final days. Next time I would sequence the risky
 external integrations first and the polish last, not the other way
 round.
 
@@ -114,8 +115,7 @@ rate-limit and daily-cap state instead of per-instance memory, and
 Supabase as the only storage backend. After that, team accounts and
 saved workloads would make sense, but only once the single-report
 flow is trusted — accounts before trust would just be friction.
-[Akshat: confirm this order matches what you actually believe, or
-reorder it.] The through-line I would keep is the one that shaped
+The through-line I would keep is the one that shaped
 this build: deterministic math, published prices, conservative
 tiers, and saying "you are already efficient" when that is the true
 answer. A tool like this lives or dies on whether its numbers can
