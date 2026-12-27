@@ -21,6 +21,9 @@ export async function POST(request: Request) {
       "Retry-After": String(retryAfter),
     });
   }
+  if (Number(request.headers.get("content-length") ?? 0) > 65_536) {
+    return errorResponse(413, "too_large", "Request body is too large.");
+  }
   let body: unknown;
   try {
     body = await request.json();
