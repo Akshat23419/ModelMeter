@@ -51,6 +51,9 @@ function clientIp(request: Request): string {
 }
 
 export async function POST(request: Request) {
+  if (Number(request.headers.get("content-length") ?? 0) > 65_536) {
+    return errorResponse(413, "too_large", "Request body is too large.");
+  }
   let body: unknown;
   try {
     body = await request.json();
@@ -140,6 +143,13 @@ export async function POST(request: Request) {
     }
   } catch (e) {
     if (e instanceof IntakeValidationError) {
+      if (e.issues.some((i) => i.includes("non-empty"))) {
+        return errorResponse(
+          422,
+          "not_a_workload",
+          "That doesn't look like an LLM workload description. Describe your model, volume and task — or use the manual form below.",
+        );
+      }
       return errorResponse(
         502,
         "invalid_extraction",
