@@ -243,7 +243,8 @@ function LineResult(props: { line: WorkloadLine; result: LineCostBreakdown }) {
               <th scope="col" className="py-2 pr-4 font-medium">Provider</th>
               <th scope="col" className="py-2 pr-4 font-medium">Tier</th>
               <th scope="col" className="py-2 pr-4 text-right font-medium">$/1M in/out</th>
-              <th scope="col" className="py-2 text-right font-medium">Monthly</th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">Monthly</th>
+              <th scope="col" className="py-2 font-medium">Trade-off</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -264,8 +265,17 @@ function LineResult(props: { line: WorkloadLine; result: LineCostBreakdown }) {
                 <td className="py-2 pr-4 text-right text-zinc-600">
                   ${alt.model.inputPerMTok} / ${alt.model.outputPerMTok}
                 </td>
-                <td className="py-2 text-right text-zinc-900">
+                <td className="py-2 pr-4 text-right text-zinc-900">
                   {formatUsd(alt.monthlyCostUsd)}
+                </td>
+                <td className="py-2 text-zinc-600">
+                  {alt.model.id === result.currentModel.id
+                    ? "Your current model — no change, no risk."
+                    : alt.model.tier < result.currentModel.tier
+                      ? `Tier ${alt.model.tier} vs current tier ${result.currentModel.tier} — cheaper, validate quality on your task.`
+                      : alt.model.provider !== result.currentModel.provider
+                        ? "Same tier, different provider — check API/region fit."
+                        : "Same provider and tier — lowest-risk switch."}
                 </td>
               </tr>
             ))}

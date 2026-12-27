@@ -143,7 +143,14 @@ export function Calculator() {
     setEditedLines(next);
     cachedStoredLines = next;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      // Never persist invalid numeric state (NaN serialises to null and
+      // the line would silently vanish on reload).
+      const persistable = next.every((l) =>
+        [l.requestsPerMonth, l.avgInputTokens, l.avgOutputTokens].every(
+          (n) => Number.isFinite(n) && n >= 0,
+        ),
+      );
+      if (persistable) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Storage full/blocked: the calculator still works for this session.
     }

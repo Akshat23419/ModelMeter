@@ -45,6 +45,7 @@ function NumberField(props: {
   label: string;
   value: number;
   min?: number;
+  max?: number;
   step?: number;
   onChange: (value: number) => void;
   inferred?: boolean;
@@ -60,6 +61,7 @@ function NumberField(props: {
         type="number"
         inputMode="numeric"
         min={props.min ?? 0}
+        max={props.max}
         step={props.step ?? 1}
         value={Number.isFinite(props.value) ? props.value : ""}
         aria-invalid={!Number.isFinite(props.value) || props.value < 0}
@@ -256,6 +258,7 @@ export function WorkloadForm(props: {
                 id={`${line.id}-requests`}
                 label="Requests / month"
                 value={line.requestsPerMonth}
+                max={10_000_000_000}
                 step={1000}
                 onChange={(v) => update(line.id, { requestsPerMonth: v })}
                 inferred={inferred(line, "requestsPerMonth")}
@@ -264,6 +267,7 @@ export function WorkloadForm(props: {
                 id={`${line.id}-input`}
                 label="Avg input tokens"
                 value={line.avgInputTokens}
+                max={10_000_000}
                 step={50}
                 onChange={(v) => update(line.id, { avgInputTokens: v })}
                 inferred={inferred(line, "avgInputTokens")}
@@ -272,6 +276,7 @@ export function WorkloadForm(props: {
                 id={`${line.id}-output`}
                 label="Avg output tokens"
                 value={line.avgOutputTokens}
+                max={10_000_000}
                 step={50}
                 onChange={(v) => update(line.id, { avgOutputTokens: v })}
                 inferred={inferred(line, "avgOutputTokens")}
@@ -301,9 +306,10 @@ export function WorkloadForm(props: {
       <button
         type="button"
         onClick={addLine}
+        disabled={lines.length >= 10}
         className="mt-5 rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 transition hover:border-zinc-400 hover:bg-zinc-50 focus:ring-2 focus:ring-teal-700/30 focus:outline-none"
       >
-        + Add workload line
+        {lines.length >= 10 ? "Maximum 10 workload lines" : "+ Add workload line"}
       </button>
     </section>
   );
