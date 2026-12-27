@@ -14,7 +14,7 @@ such as BillTrim and TokenTally: it keeps the Meterline brand connection
 while naming the job the tool does — metering model spend. It also
 reads clearly in a tweet, a Hacker News title, and a share preview.
 
-**Live URL:** https://modelmeter-eta.vercel.app · **Demo video:** _to be recorded before submission_
+**Live URL:** https://modelmeter-eta.vercel.app · **Demo video:** submitted with the application form (75s narrated walkthrough)
 
 ## Status
 
