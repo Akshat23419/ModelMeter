@@ -45,15 +45,18 @@ export function llmConfigFromEnv(): LlmConfig | null {
   if (!apiKey) return null;
   const num = (raw: string | undefined, fallback: number) => {
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? value : fallback;
+    return Number.isFinite(value) && value > 0 ? value : fallback;
   };
   return {
     apiKey,
     baseUrl: (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, ""),
     model: process.env.LLM_MODEL ?? "gpt-6-luna",
-    // Defaults are GPT-6 Luna list rates from the catalogue.
-    inputUsdPerMTok: num(process.env.LLM_INPUT_USD_PER_MTOK, 0.1),
-    outputUsdPerMTok: num(process.env.LLM_OUTPUT_USD_PER_MTOK, 0.5),
+    // Conservative defaults (Gemini 3.5 Flash-Lite catalogue rates, the
+    // deployed model) so the $5/day cap never undercounts if the price
+    // env vars are unset. Set LLM_INPUT/OUTPUT_USD_PER_MTOK to the
+    // configured model's real rates.
+    inputUsdPerMTok: num(process.env.LLM_INPUT_USD_PER_MTOK, 0.3),
+    outputUsdPerMTok: num(process.env.LLM_OUTPUT_USD_PER_MTOK, 2.5),
   };
 }
 
@@ -81,6 +84,7 @@ ${catalogue}
 - For every field the user did not state or that you estimated, add its name to inferredFields. Fields the user stated explicitly must NOT be listed.
 - Sensible defaults when unstated (all marked inferred): avgInputTokens 1000, avgOutputTokens 300, repeatedPrefixShare 0.5, batchableShare 0, qualityRequirement "good-enough".
 - label is a short human name for the workload, e.g. "Support chatbot".
+- If the text does not describe an LLM workload at all (no model, volume, task or usage signal), return {"lines":[]} instead of inventing one.
 - No markdown, no commentary, JSON only.`;
   return { system, user: description };
 }

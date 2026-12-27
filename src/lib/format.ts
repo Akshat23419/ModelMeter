@@ -2,7 +2,7 @@
 export function formatUsd(value: number): string {
   if (!Number.isFinite(value)) return "—";
   const abs = Math.abs(value);
-  const digits = abs >= 1000 ? 0 : abs >= 10 ? 2 : abs >= 0.01 ? 2 : 4;
+  const digits = abs === 0 ? 2 : abs >= 1000 ? 0 : abs >= 0.01 ? 2 : 4;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",

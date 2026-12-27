@@ -67,6 +67,11 @@ export function buildPublicReport(
     void inferredFields;
     return { ...line, id: `line-${i}` };
   });
+  // A label is user free-text shown publicly: strip anything that
+  // looks like an email address so lead identity cannot leak via it.
+  for (const line of lines) {
+    line.label = line.label.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[removed]").trim() || "Workload";
+  }
   const report = analyseWorkload(lines);
   return {
     id,
