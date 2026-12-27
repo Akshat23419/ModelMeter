@@ -1,6 +1,6 @@
 # Customer Conversations
 
-Three conversations with people who pay for LLM API usage. Quotes
+Two conversations with people who pay for LLM API usage. Quotes
 are their exact words from my notes.
 
 ## Person 1 — Eshab, Full-Stack Developer, startup
@@ -14,19 +14,7 @@ are their exact words from my notes.
 - Most surprising thing: Their API usage was much lower than expected.
 - What changed in ModelMeter because of this: I filtered the program according to low-usage users to better understand their requirements, and kept the honest already-efficient result for small workloads instead of pushing savings that are not there.
 
-## Person 2 — Sumit, Freelance Full-Stack Developer
-
-- Date / duration: 25 December 2026, 12 minutes
-- Approx. monthly LLM API spend: $35/month
-- Models/providers used: GPT models
-- Direct quotes:
-  1. "I mostly use GPT models for debugging and generating boilerplate code."
-  2. "My API spending increases when I'm working on multiple client projects."
-  3. "I don't really track how much each project costs me separately."
-- Most surprising thing: Managing API expenses across multiple client projects can be difficult — he does not separate API expenses by client project.
-- What changed in ModelMeter because of this: I added focus on project-wise API cost tracking, with multiple workload lines so each project can be costed and optimised separately.
-
-## Person 3 — Arun, Computer Science Student / Independent Developer
+## Person 2 — Arun, Computer Science Student / Independent Developer
 
 - Date / duration: 24 December 2026, 10 minutes
 - Approx. monthly LLM API spend: $12/month
