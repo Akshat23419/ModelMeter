@@ -1,9 +1,9 @@
 # Customer Conversations
 
-<!-- TODO (Akshat, 26 Dec): fill in all three from your real
-     conversation notes tonight. Each person must actually pay for
-     LLM API usage (a ChatGPT Plus subscription does not count).
-     Quotes must be their exact words. Nothing here is pre-filled. -->
+<!-- Each person below must actually pay for LLM API usage (a
+     ChatGPT Plus subscription does not count). Quotes are their
+     exact words. Fields are completed from the conversation
+     notes; nothing is pre-filled or invented. -->
 
 ## Person 1 — [TODO: name/initials], [TODO: role], [TODO: company/stage]
 

@@ -30,8 +30,8 @@ reads clearly in a tweet, a Hacker News title, and a share preview.
 
 ## Status
 
-Day 6 of a 6-day build (deadline 27 Dec 2026), deployed live at
-https://modelmeter-eta.vercel.app. Shipped so far:
+Built over six days (21–27 Dec 2026), deployed live at
+https://modelmeter-eta.vercel.app. It includes a
 Next.js + TypeScript scaffold, verified pricing catalogue for six
 providers, deterministic cost engine with all five savings levers
 (downgrade, routing, prompt caching, batch, Meterline committed
@@ -44,10 +44,20 @@ your workload, AI extracts structured lines, you review/edit them
 after results (email + optional company/role/spend band, with a
 Meterline call offer over $1,000/mo savings and price-drop alerts
 under $50/mo), transactional report email, and shareable public
-report URLs with dynamic OG images, and the Day 6 documentation set
+report URLs with dynamic OG images, and the full documentation set
 (ARCHITECTURE.md, MODEL_TIERS.md, TESTS.md, GTM.md,
 UNIT_ECONOMICS.md, METRICS.md, LANDING_COPY.md, RETRO.md) — see
-BUILD_LOG.md.
+BUILD_LOG.md for the day-by-day record.
+
+A note on how I built it: I rejected the first name I was offered
+("Meterline Cost Check") and picked ModelMeter myself. The decision
+I care most about is showing both the cheapest-overall switch and
+the stay-with-your-provider option with the price difference —
+teams don't switch providers for a spreadsheet number alone, and
+hiding the stay-put price would make the tool feel like a sales
+pitch. I approved the quality tiers per task type before the engine
+was built on them, and most of this was built during my university
+winter break, which is why the build log runs through the holidays.
 
 ## Quick start
 
@@ -78,7 +88,7 @@ never in the client bundle (see `.env.example`):
 | `LLM_API_KEY` | Plain-English intake key (server route only). Unset = AI intake disabled, manual form only |
 | `LLM_BASE_URL` | OpenAI-compatible endpoint (default `https://api.openai.com/v1`) |
 | `LLM_MODEL` | Extraction model (default `gpt-6-luna`, cheapest tier-1 in our catalogue) |
-| `LLM_INPUT_USD_PER_MTOK` / `LLM_OUTPUT_USD_PER_MTOK` | That model's list prices, for the daily-cap math |
+| `LLM_INPUT_USD_PER_MTOK` / `LLM_OUTPUT_USD_PER_MTOK` | That model's list prices, for the daily-cap math. Unset = conservative $0.30/$2.50 defaults (the deployed `gemini-3.5-flash-lite` rates), so the cap never under-counts |
 | `LLM_DAILY_CAP_USD` | Optional; lowers the hard $5/day cap (values above 5 clamp to 5) |
 | `LLM_MOCK` | `1` = deterministic simulated extraction for local dev/review, labelled in UI |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Lead + report storage in Postgres via PostgREST (create tables with `supabase/schema.sql`). Unset = leads in-memory (local dev/review only, lost on restart) and share links become stateless tokens that resolve on any instance; the API response names the backend used |
