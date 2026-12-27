@@ -26,6 +26,8 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, type: "website", siteName: "ModelMeter by Meterline" },
   twitter: { card: "summary_large_image", title, description },
+  icons: { icon: "/favicon.ico" },
+  alternates: { canonical: "/" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
