@@ -1,57 +1,69 @@
 # Go-to-market
 
-ModelMeter is a free tool whose job is to start qualified
-conversations for Meterline. It is not sold; it earns attention by
-being the fastest honest answer to "are we overpaying for LLM
-inference?"
+## Exact target user
 
-## Who it's for
+A founding engineer or Head of Engineering at a Series A–B,
+AI-native SaaS company (roughly 15–80 employees) spending
+$2,000–$20,000/month on LLM APIs, where one engineer owns the bill
+but nobody owns optimising it. Secondary: the technical founder at
+seed stage whose inference bill just became a top-three cost line.
+Below about $1,000/month, savings rarely justify a migration, and
+the tool says so itself.
 
-Engineers and founders at companies paying real LLM API bills —
-roughly $1,000+/month — who picked a model at launch and never
-revisited the choice. Below that spend, savings rarely justify a
-migration; the tool says so itself (the under-$50/month
-"already efficient" state) and offers price-drop alerts instead of
-a sales call.
+## The moment they need this
 
-## Channels, in order
+Their provider invoice jumps month-on-month, finance asks why, or a
+provider announces a price cut or new model and they wonder whether
+to switch. In that moment they search "LLM cost calculator",
+"reduce OpenAI API costs", "prompt caching savings", "batch API
+discount vs real time", or "cheaper model than GPT for
+classification". ModelMeter must be the page that answers with
+their numbers in ninety seconds, no login, results before email.
 
-1. **Shareable reports.** Every result can become a public URL with
-   a dynamic preview image. A report forwarded inside a company —
-   engineer to founder, founder to finance — is distribution that
-   arrives pre-qualified, because the numbers in it are the
-   recipient's own workload.
-2. **Developer communities.** Launch posts where LLM costs are
-   already discussed (Hacker News, relevant subreddits and Discords,
-   X), leading with a worked example and the no-double-counting
-   methodology rather than a pitch. The pricing-sources and
-   tier-rationale pages are the credibility asset here.
-3. **Price-change moments.** Provider price cuts and new model
-   launches are when teams ask "should we switch?" — a short post
-   with updated catalogue numbers, published the same week, rides
-   existing attention. (Example already in the catalogue: Gemini 3.8
-   Flash's introductory rate doubles on 2027-01-01.)
-4. **Meterline's own funnel.** Link from Meterline's site and
-   outbound to prospects who say their bill is "fine" — the report
-   either proves it or starts the conversation with their own
-   numbers.
+## Where they spend time
 
-## The conversion path
+Hacker News (Show HN), r/LocalLLaMA and r/LLMDevs on Reddit, the
+Latent Space Discord and AI Engineer / MLOps Community Slack, the
+Latent Space and The Batch newsletters, Ben's Bites and TLDR AI for
+founder reach, and X lists around AI engineering (people following
+provider pricing changes and inference-cost threads). Credibility
+assets for those places are PRICING_SOURCES.md and MODEL_TIERS.md:
+every price traced to an official page, no invented savings.
 
-Results first, no email wall → optional lead form that adapts to
-the answer (a Meterline call offer when potential savings exceed
-$1,000/month; price-drop alerts when already efficient) → report
-email with the share link (when email is configured) → sales conversation armed with the
-prospect's workload, current models, and the split between
-self-serve savings and Meterline-dependent savings.
+## First 100 users in 30 days, no paid budget
 
-## What would kill it
+Week 1: post Show HN with a worked example ("a support bot plus
+nightly ticket tagging: where the money actually goes"), the
+no-double-counting method, and the honest already-efficient state;
+reply to every comment with numbers, not pitch. Week 2: one
+technical post each in r/LLMDevs and the Latent Space Discord, plus
+an X thread breaking down caching vs batch vs downgrade on one
+realistic workload, ending with a shareable report link. Week 3:
+pitch the worked example (not the tool) to Latent Space, TLDR AI
+and Ben's Bites as a reader-useful cost breakdown; ask five
+engineering leads from my own network to run their real workload
+and forward the report internally — each shared report is
+pre-qualified distribution. Week 4: publish a price-change post
+timed to a known repricing (Gemini 3.8 Flash's introductory rate
+doubles 2027-01-01) showing before/after for affected stacks, and
+re-share the best anonymised findings. Target: 100 completed
+reports, not 100 visits.
 
-- A savings figure a user can falsify. Mitigation: published-price
-  sources, conservative tiers, lever assumptions stated in the UI,
-  and the honest already-efficient state.
-- Stale pricing. Mitigation: `PRICING_CHECKED_ON` in the catalogue
-  and a re-verification pass before every launch post.
-- Looking like a lead-gen trap. Mitigation: full results before any
-  email ask, and shared reports that structurally cannot contain
-  lead data.
+## A channel only Meterline could use
+
+Embed ModelMeter inside Meterline's committed-capacity quotes and
+credit-marketplace seller flows: every prospect who receives a
+quote, and every seller listing unused committed capacity, gets a
+pre-filled report showing self-serve savings first and Meterline's
+extra 20% as its own line. A generic calculator cannot sit inside
+that transaction, and the report either proves the quote is worth
+it or starts the conversation with the prospect's own numbers.
+
+## Good week-1 numbers
+
+300–500 sessions from launch posts, 100+ completed reports
+(25–30% completion), at least 20 share links created, 10+ leads
+with 3+ showing over $1,000/month potential savings, and zero
+public corrections to pricing. Fewer, qualified reports beat a
+traffic spike of hobbyists: if completion is high but qualified
+share is under 10%, targeting — not the tool — is what changes.

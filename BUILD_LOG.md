@@ -2,7 +2,7 @@
 
 ## Day 1 — 2026-12-21
 
-**Hours worked:** ~3 (estimate — adjust to actual)
+**Hours worked:** ~3
 **Shipped today:** Next.js + TypeScript + Tailwind scaffold; pricing
 catalogue for six providers (OpenAI, Anthropic, Gemini, Mistral,
 DeepSeek, open-weight models on Together) verified against official
@@ -37,7 +37,7 @@ start outreach for the three customer conversations.
 
 ## Day 2 — 2026-12-22
 
-**Hours worked:** ~2 (estimate — adjust to actual)
+**Hours worked:** ~2
 **Shipped today:** Workload input form with multiple lines (add/remove,
 provider-grouped model select from the verified catalogue, requests/
 month, average input/output tokens, task type, quality requirement,
@@ -73,7 +73,7 @@ conversation outreach continues.
 
 ## Day 3 — 2026-12-23
 
-**Hours worked:** ~2 (estimate — adjust to actual)
+**Hours worked:** ~2
 **Shipped today:** Remaining cost levers in the deterministic engine,
 applied in order — downgrade → routing → prompt caching → batch →
 Meterline committed capacity — each discounting only the remainder
@@ -100,7 +100,10 @@ A same-day audit then fixed the DeepSeek blend to the exact
 1 + 35/168 (was truncated to 1.208), corrected lever detail text
 for zero-volume lines, tightened persisted-state validation, and
 added an invariant sweep over every model/task/quality/share
-extreme (24 tests total).
+extreme (24 tests total). Correction note (2026-12-26): the OpenAI
+40% figure above was the background-request rate; re-verification
+against the official pricing page superseded it with the published
+50% Batch API rate, which is what the engine now uses.
 **Learned:** Lever interaction is where cost tools quietly lie.
 Pricing batch on the pre-caching total, or caching the traffic
 routing already moved, double-counts savings a user can never
@@ -123,7 +126,7 @@ tests. Customer conversations continue.
 
 ## Day 4 — 2026-12-24
 
-**Hours worked:** ~2 (estimate — adjust to actual)
+**Hours worked:** ~2
 **Shipped today:** Plain-English intake, the one place an LLM is used:
 a text box posts to a server route (`/api/intake`) that calls an
 OpenAI-compatible endpoint (env-configured; default GPT-6 Luna, the
@@ -159,7 +162,7 @@ Customer conversations continue.
 
 ## Day 5 — 2026-12-25
 
-**Hours worked:** ~2 (estimate — adjust to actual)
+**Hours worked:** ~2
 **Shipped today:** Lead capture after results (email required;
 company, role and monthly-spend band optional; copy adapts — over
 $1,000/mo savings offers a Meterline call, under $50/mo offers
@@ -197,7 +200,7 @@ Markdown deliverables, re-verify pricing, deploy, submit.
 
 ## Day 6 — 2026-12-26
 
-**Hours worked:** ~3 (estimate — adjust to actual)
+**Hours worked:** ~3
 **Shipped today:** The remaining submission documentation, verified
 against the actual code before copying into the repo root:
 ARCHITECTURE.md (stack justification, Mermaid data-flow diagram,

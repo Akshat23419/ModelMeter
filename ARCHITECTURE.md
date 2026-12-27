@@ -75,10 +75,21 @@ flowchart LR
 - Per-IP limit of 10 extractions/hour, and a hard **$5/day** spend
   budget: worst-case cost is reserved before each provider call and
   settled against actual usage, so reservations can never exceed
-  the cap. At the default tier-1 model's prices (GPT-6 Luna,
-  $0.10/$0.50 per 1M tokens) a worst-case call costs well under a
-  cent, so $5 covers thousands of extractions/day; the cap math
-  uses the configured model's prices when a different one is set.
+  the cap. Cap math uses the configured model's list prices from
+  env; if those are unset it falls back to conservative rates
+  ($0.30/$2.50 per 1M tokens, the deployed flash-lite model's), so
+  the cap can over-count but never under-count. A worst-case call
+  costs well under a cent, so $5 covers hundreds of extractions.
+- Latency is bounded, not hoped for: each attempt has a 30-second
+  timeout and there are at most two attempts — the first with JSON
+  mode and `reasoning_effort: "low"`, the retry (only on timeout,
+  HTTP error or empty/non-JSON content) with both parameters
+  stripped in case the provider rejects them. Worst case a user
+  waits about 60 seconds before the manual-form fallback; in
+  practice the deployed `gemini-3.5-flash-lite` extraction was
+  observed at ~1.4 seconds live on Day 6. Output is capped at
+  1,200 tokens and temperature is 0, so there is no long-generation
+  tail, and the $5/day reservation covers both attempts up front.
 - When the cap is hit the endpoint returns 429 and the UI falls back
   to the manual form — the calculator never depends on the LLM.
 - Known limitation, stated honestly: rate-limit and cap state are

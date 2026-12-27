@@ -3,7 +3,9 @@
 Every price in the engine (`src/lib/pricing.ts`), USD per 1M tokens,
 standard (interactive) tier, short-context rate where a provider tiers
 by prompt length. Format per model: input / output / cache read /
-cache write, then the official URL and checked date.
+cache write, then the official URL and checked date. Where a
+provider publishes no separate cache-write rate, that is stated
+explicitly per model below — no cache-write price is assumed.
 
 ## OpenAI
 
@@ -47,31 +49,31 @@ are 1.25x and are the rate stored in the engine).
 ## Google (Gemini)
 
 - Gemini 4 Carbon: input $4.00 / output $20.00 / cached input $0.20
-  per 1M tokens (implicit caching only) — batch 50% off —
+  per 1M tokens (implicit caching only; no separate cache-write rate published) — batch 50% off —
   https://ai.google.dev/gemini-api/docs/pricing — checked 2026-12-21, re-verified 2026-12-26
 - Gemini 4 Hydrogen: input $1.50 / output $7.50 / cached input $0.075
-  per 1M tokens (implicit only) — batch 50% off —
+  per 1M tokens (implicit only; no separate cache-write rate published) — batch 50% off —
   https://ai.google.dev/gemini-api/docs/pricing — checked 2026-12-21, re-verified 2026-12-26
 - Gemini 3.8 Flash: input $0.75 / output $3.75 / cached input $0.075
   per 1M tokens — batch 50% off. Introductory rate through
   2026-12-31; doubles to $1.50 / $7.50 (cache $0.15) on 2027-01-01.
-  Cache storage $0.50 per 1M tokens per hour, not yet modelled —
+  No separate cache-write rate published. Cache storage $0.50 per 1M tokens per hour, not yet modelled —
   https://ai.google.dev/gemini-api/docs/pricing — checked 2026-12-21, re-verified 2026-12-26
 - Gemini 3.5 Flash-Lite: input $0.30 / output $2.50 / cached input
-  $0.03 per 1M tokens — batch 50% off. Cache storage $1.00 per 1M
+  $0.03 per 1M tokens — batch 50% off. No separate cache-write rate published. Cache storage $1.00 per 1M
   tokens per hour, not yet modelled —
   https://ai.google.dev/gemini-api/docs/pricing — checked 2026-12-21, re-verified 2026-12-26
 
 ## Mistral
 
 - Mistral Large 4: input $0.70 / output $2.10 / cached input $0.07
-  per 1M tokens — batch 50% off —
+  per 1M tokens, no separate cache-write rate published — batch 50% off —
   https://docs.mistral.ai/inference/pricing — checked 2026-12-21, re-verified 2026-12-26
 - Mistral Small 4: input $0.15 / output $0.60 per 1M tokens, no
-  cached-input rate listed on the official pricing page — batch 50%
+  cached-input rate and no cache-write rate listed on the official pricing page — batch 50%
   off — https://docs.mistral.ai/inference/pricing — checked 2026-12-21, re-verified 2026-12-26
 - Ministral 3 (3B): input $0.10 / output $0.10 per 1M tokens, no
-  cached-input rate listed — batch 50% off —
+  cached-input rate and no cache-write rate listed — batch 50% off —
   https://docs.mistral.ai/inference/pricing — checked 2026-12-21, re-verified 2026-12-26
 
 ## DeepSeek
@@ -86,20 +88,20 @@ across the week) so savings are neither overstated by pure off-peak
 pricing nor understated by pure peak. No batch discount published.
 
 - DeepSeek V4 Pro: input (cache miss) $0.66 / output $1.98 / cache
-  hit $0.022 per 1M tokens, off-peak —
+  hit $0.022 per 1M tokens, off-peak, no separate cache-write rate published —
   https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-21, re-verified 2026-12-26
 - DeepSeek V4.1 Flash: input (cache miss) $0.15 / output $0.60 /
-  cache hit $0.003 per 1M tokens, off-peak —
+  cache hit $0.003 per 1M tokens, off-peak, no separate cache-write rate published —
   https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-21, re-verified 2026-12-26
 
 ## Together AI (open-weight)
 
 - Kimi K3: input $3.00 / output $15.00 / cached input $0.30 per 1M
-  tokens — https://www.together.ai/pricing — checked 2026-12-21, re-verified 2026-12-26
+  tokens, no separate cache-write rate published — https://www.together.ai/pricing — checked 2026-12-21, re-verified 2026-12-26
 - Kimi K3.1 Pro: input $2.00 / output $10.00 / cached input $0.20
-  per 1M tokens — https://www.together.ai/pricing — checked 2026-12-21, re-verified 2026-12-26
+  per 1M tokens, no separate cache-write rate published — https://www.together.ai/pricing — checked 2026-12-21, re-verified 2026-12-26
 - GLM-5.3-Flash: input $0.15 / output $0.50 / cached input $0.03 per
-  1M tokens — https://www.together.ai/pricing — checked 2026-12-21, re-verified 2026-12-26
+  1M tokens, no separate cache-write rate published — https://www.together.ai/pricing — checked 2026-12-21, re-verified 2026-12-26
 
 Together's batch discount applies only to selected listed models
 (currently two audio models, per

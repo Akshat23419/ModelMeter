@@ -1,123 +1,132 @@
 # Retro — ModelMeter
 
-## 1. What did I build?
+## 1. The hardest bug you hit, and how you found it
 
-ModelMeter by Meterline: a free calculator that takes a team's LLM
-workload — entered in a manual multi-line form or described in plain
-English — prices it against a verified catalogue of 20 models from
-6 providers, and shows what the same work could cost. Savings come
-from five levers applied in a fixed order: model downgrade, routing
-easy requests to a small model, prompt caching, batch pricing, and
-Meterline's flat 20% committed-capacity discount. Each lever only
-discounts what the earlier levers left behind, so the lever savings
-sum exactly to the total and nothing is double-counted. Results show
-both the cheapest responsible option overall and the cheapest option
-staying with the current provider, with the cost of staying put
-stated explicitly, because switching providers has a real migration
-cost and showing only the cheapest number would overstate what many
-teams can actually achieve. There is no email wall: full results
-come first, then an optional lead form that adapts to the answer —
-a Meterline call offer when savings exceed $1,000 a month,
-price-drop alerts when the setup is already efficient — plus a
-shareable public report link with a dynamic preview image. The cost
-engine is deterministic arithmetic; the only LLM call in the product
-turns a plain-English description into structured lines that the
-user reviews before anything is calculated.
+The hardest bug was share links returning 404 on the live site on
+Day 6, even though creating a report appeared to succeed and the
+same flow passed locally. I suspected the report route or the id
+format first, because the link looked valid and the public page
+rendered correctly when a report existed. What I tried was opening
+the deployed link exactly as a recipient would, rather than trusting
+the creation response or local tests; that reproduced the failure
+outside the process that had created the report. The cause was
+storage, not routing: with Supabase unconfigured, reports lived in
+an in-memory fallback inside one Vercel serverless instance, and a
+later request could land on a different instance whose memory had
+never seen that id. Locally there is effectively one process, so the
+bug hid. What worked was removing the shared-state assumption from
+the zero-config path: the fallback now creates a stateless `v1_`
+token carrying the validated workload lines in the URL itself, and
+the report page recomputes every number server-side on read, so any
+instance can resolve it and a tampered token cannot invent savings.
+Lead data is still never in the token, and with Supabase configured
+reports keep short stored ids. A secondary live failure the same day
+was plain-English intake timing out / reporting unavailable against
+the real configured model after passing with a labelled mock; that
+reinforced the same lesson — test the deployed provider and storage
+paths, not only the local substitutes.
 
-## 2. What decisions did I make, and why?
+## 2. A decision you reversed during the week, and what changed your mind
 
-The name was mine: ModelMeter by Meterline, chosen over alternatives
-like BillTrim and TokenTally because "Meter" keeps the connection to
-Meterline while naming the job the tool does — metering model spend.
-I approved the quality tiers as designed on Day 1: classification
-and summarisation may downgrade to tier 1, chat, code and RAG need
-tier 2, agentic work needs tier 3, "must stay frontier" forces
-tier 3, and "cheapest that works" drops one tier but never below 1.
-The point was that a downgrade should never silently trade away
-capability the task needs. I also decided results must always show
-both the cheapest overall option and the best same-provider option,
-with the difference visible, rather than pushing everyone toward a
-provider switch. On design I asked for professional and restrained —
-white and near-black, one teal accent, tabular numbers, no AI
-images, no gradients or decorative clutter — because a tool asking
-people to trust its savings numbers should look auditable, not like
-a sloppy AI-generated landing page. Two honesty decisions followed
-from the same thinking: when total savings are under $50 a month the
-tool says the setup is already efficient instead of inflating
-numbers, and Meterline's 20% is shown as its own line, separate from
-self-serve savings, so nobody mistakes a Meterline-dependent saving
-for one they can get alone.
+I reversed the choice of intake provider. The original plan was to
+use Groq for the plain-English extraction call: it fitted the
+OpenAI-compatible client already written, and a small fast model is
+all extraction needs. That plan died on contact with reality — the
+Groq sign-in link was broken, so I could not even get a key set up
+in the time available, and continuing to fight an account flow
+would have spent Day 5/6 time on plumbing instead of the product.
+I switched to Google AI Studio and created a Gemini key myself,
+pasting it into Vercel directly so the secret never passed through
+chat. That reversal then forced a second, smaller one: the first
+Gemini model configured made live intake slow enough to fail, so I
+moved from Flash to `gemini-3.5-flash-lite`, after which a live
+extraction completed in about 1.4 seconds. What changed my mind in
+both cases was evidence from the deployed system rather than
+preference: a provider I cannot sign into, and a model that times
+out in production, are not choices at all. The design made this
+cheap to reverse — the endpoint, model and prices are environment
+variables behind one OpenAI-compatible client, with a hard $5/day
+cap and a manual-form fallback — so swapping providers was
+configuration, not a rewrite. That portability, originally just
+tidiness, turned out to be the thing that saved the feature.
 
-## 3. How did I use AI tools?
+## 3. How your intake prompt evolved
 
-Honest disclosure, as the brief allows and asks for: I used AI
-coding tools (Muse) throughout the six days. My role was directing
-the work day by day — setting each day's scope, making the product
-decisions above, reviewing each day's build myself before anything
-was uploaded, ordering audits and re-checks, and checking the live
-site. The AI's role was implementation: writing code and tests,
-drafting documentation from the actual code, and fixing what audits
-found. I did not accept output blindly, and twice that mattered. On
-Day 1 the first pricing catalogue draft already contained a stale
-OpenAI generation; the same-day audit caught it and the catalogue
-was corrected to the current lineups with every figure traced to an
-official pricing page. Later, CI failed on a `LayoutProps` type
-error because generated Next.js types are not present in a clean CI
-checkout; the fix was to use `ReactNode` for the root layout so
-type-checking passes without generated files. The Day 3 audit of
-the lever math similarly found and fixed issues before upload,
-including the exact DeepSeek peak/off-peak blend. Where the AI
-proposed and I disagreed, my call stood — the name, the tiers, both
-provider options and the design direction are all examples. I can
-explain the engine, the lever order and the abuse caps myself,
-which was the standard I held the work to. The demo video
-narration is also an AI voice reading my script over screen
-captures of the live site.
+The prompt started as "return only JSON in this shape", with the
+catalogue ids, task/quality enums, sensible defaults, and one rule
+that mattered most: every value the user did not state must be
+listed in `inferredFields`, so guesses are badged for review instead
+of silently calculated. Testing against realistic model behaviour
+then hardened everything around the prompt. First, the request now
+sends JSON mode (`response_format: json_object`) with
+`reasoning_effort: "low"` and temperature 0, because extraction is
+classification, not reasoning — but some providers reject one or
+both parameters, so a failed first attempt is retried exactly once
+with both stripped, rather than failing the user. Second, parsing
+tolerates a Markdown code fence around otherwise valid JSON, while
+still rejecting prose: a test feeds in "Sure! Here is your
+workload:" and expects rejection, because accepting chatty
+non-JSON would mean guessing where the data starts. Third, schema
+validation in code — not the prompt — became the real contract: a
+model id outside the catalogue is rejected, unknown task/quality
+enums and out-of-range numbers are rejected, and `inferredFields`
+must contain only known field names, so a bogus entry such as
+`["monthlyCost"]` fails validation instead of reaching the form;
+duplicates are deduplicated. I am not inventing a dramatic user
+input here: those are the concrete failure cases encoded in
+`intake.test.ts` and `intake-llm.test.ts`. The evolution, in short,
+was from trusting the prompt to treating the model as untrusted
+input with a strict validator and a manual fallback.
 
-## 4. What went wrong, and what would I do differently?
+## 4. How you used AI coding tools
 
-The clearest failure was plain-English intake on the live site:
-after the Day 5 deployment it returned "unavailable" on test calls
-even though the manual form worked and the same code passed tests
-locally with a mock extractor. The lesson is that a labelled mock
-proves the validation path, not the real provider path — I should
-have tested against the real configured model earlier, in the
-deployed environment, instead of leaving that to Day 6. Relatedly,
-production configuration (Supabase storage, Resend email) was left
-to the end, so for a while leads and reports lived in the in-memory
-fallback; the fallback is honest and documented, but configuring
-the real services on Day 5 would have removed a whole class of
-submission-week risk. Customer conversations also started later
-than ideal: outreach went out early, but the write-ups were still
-being chased in the final days, which is exactly the long-pole
-problem I should have planned around. Pricing is perishable too —
-the catalogue was checked on 21 December and re-verified on
-26 December, because prices move — one model's introductory rate
-doubles on 1 January. The other frustration was tooling friction
-that had nothing to do with the product: uploads and CI queues
-eating time on the final days. Next time I would sequence the risky
-external integrations first and the polish last, not the other way
-round.
+I used Muse, an AI coding tool, throughout the six days, and I
+directed it day by day: setting each day's scope, reviewing each
+build myself before upload, ordering audits and re-checks, and
+checking the live site. The decisions that define the product were
+mine: the name ModelMeter by Meterline (over BillTrim and
+TokenTally), the quality tiers as approved on Day 1, showing both
+the cheapest overall option and the cheapest same-provider option
+with the cost of staying put, and the restrained professional
+design with no AI images. What I did not trust AI with was anything
+that needed a source of truth: pricing figures had to trace to
+official provider pages, customer conversations had to be real and
+mine to write, and final calls on scope, honesty wording and
+submission stayed with me. It was wrong in ways review caught. On
+Day 1 the first pricing catalogue draft contained a stale OpenAI
+generation; the same-day audit caught it and the catalogue was
+corrected to current lineups. CI later failed on a `LayoutProps`
+type error because generated Next.js types are absent in a clean CI
+checkout; using `ReactNode` fixed it. On Day 6, re-verifying pricing
+against official pages corrected OpenAI batch from the 40%
+background-request figure to the published 50% Batch API rate.
+Disclosure: the demo video narration is also an AI voice reading my
+script over screen captures of the live site.
 
-## 5. What would I build next?
+## 5. Self-rating from 1 to 10
 
-First, real usage import: let a team paste or upload an actual
-provider usage export instead of estimating requests and token
-averages by hand, because the quality of the answer is capped by
-the quality of those inputs. Second, price-change alerts that are
-actually useful — the catalogue already knows about scheduled
-changes like Gemini 3.8 Flash doubling on 1 January 2027, so
-re-running a saved workload when prices move and emailing only when
-the answer changes is a natural extension of the price-drop lead
-form that already exists. Third, I would harden the parts that are
-currently honest limitations rather than finished product: shared
-rate-limit and daily-cap state instead of per-instance memory, and
-Supabase as the only storage backend. After that, team accounts and
-saved workloads would make sense, but only once the single-report
-flow is trusted — accounts before trust would just be friction.
-The through-line I would keep is the one that shaped
-this build: deterministic math, published prices, conservative
-tiers, and saying "you are already efficient" when that is the true
-answer. A tool like this lives or dies on whether its numbers can
-be checked, so every next feature should make checking easier, not
-the pitch louder.
+These ratings are against the brief, not against other candidates,
+and I have tried to mark the weak points as plainly as the strong
+ones, because a retro that only flatters itself teaches nothing.
+
+- **Discipline: 8/10.** I worked to the day-by-day plan, reviewed
+  before uploading, and ordered re-checks, but customer
+  conversations and production configuration were left later than
+  they should have been.
+- **Code quality: 8/10.** The engine is typed, deterministic and
+  covered by 59 tests including a no-double-counting proof, though
+  per-instance in-memory abuse state is a known limitation I
+  documented rather than solved.
+- **Design sense: 7/10.** I held a clear line — professional,
+  restrained, tabular numbers, no decorative clutter — and the
+  results page is screenshot-worthy, but the visual system is
+  deliberately plain rather than distinctive.
+- **Problem-solving: 8/10.** The Day 6 share-link 404 and intake
+  failures were diagnosed from live behaviour and fixed properly
+  with stateless tokens and a model switch, even if both should
+  have been caught earlier by testing deployed paths.
+- **Product thinking: 7/10.** Showing both provider options,
+  refusing to invent savings under $50/month, and keeping email
+  after results are real product calls, but the entrepreneurial
+  files rest on assumptions my customer conversations still need to
+  test.

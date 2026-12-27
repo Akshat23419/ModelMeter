@@ -16,6 +16,18 @@ reads clearly in a tweet, a Hacker News title, and a share preview.
 
 **Live URL:** https://modelmeter-eta.vercel.app · **Demo video:** submitted with the application form (75s narrated walkthrough)
 
+## Screenshots
+
+![ModelMeter home — workload input](public/screenshots/01-desktop-home.png)
+
+![Results — headline spend and savings](public/screenshots/03-desktop-results.png)
+
+![Per-line model comparison, both provider options](public/screenshots/04-desktop-comparison.png)
+
+![Share link and lead capture after results](public/screenshots/05-desktop-share-lead.png)
+
+![Mobile results](public/screenshots/08-mobile-results.png)
+
 ## Status
 
 Day 6 of a 6-day build (deadline 27 Dec 2026), deployed live at
@@ -108,72 +120,58 @@ $5/day hard limit on the provider key itself).
   and the calculator that wires them to the engine with browser
   persistence.
 
-## My decisions
+## Decisions
 
-Stack trade-offs: Next.js for server routes + dynamic OG images in
-one deployable; TypeScript because pricing/tier data is exactly the
-kind of shape that silently rots without types; Together AI for the
-open-weight slot, using its current serverless lineup (Kimi K3,
-Kimi K3.1 Pro, GLM-5.3-Flash); deterministic engine with the LLM
-only at the intake edge; zero-config degradation (in-memory
-leads, stateless share tokens, email unconfigured) so a reviewer
-can run everything
-without keys. Full reasoning in ARCHITECTURE.md.
+Five trade-offs I made, and why:
 
-Product calls I made on 2026-12-21 after reviewing the cost-engine
-walkthrough, and have reviewed daily since:
-
-- **Name: ModelMeter** (by Meterline), chosen over BillTrim,
-  TokenTally and similar — it keeps the Meterline brand connection
-  while naming the job: metering model spend.
-- **Quality tiers approved as-is:** classification/summarisation may
-  downgrade to tier 1, chat/code/RAG need tier 2, agentic needs
-  tier 3; "must stay frontier" forces tier 3 and "cheapest that
-  works" drops one tier (floor 1).
-- **Show both provider options, let the user choose:** results
-  present (a) the cheapest responsible model overall, which may mean
-  switching provider, and (b) the cheapest responsible model within
-  the user's current provider, with the difference shown — quality
-  tier (accuracy proxy), monthly cost, and the savings given up by
-  staying. Switching providers has a real migration cost (new API
-  keys, SDK and prompt re-validation, new billing and rate limits),
-  so recommending only the cross-provider winner would overstate
-  achievable savings for teams that cannot or will not migrate.
-  Implemented in the engine as `downgrade` +
-  `sameProviderAlternative` (with explicit extra-cost / savings-
-  shortfall fields); the results UI presents both from Day 2.
-  Full architecture write-up is in ARCHITECTURE.md.
-
-- **Lever order and assumptions (Day 3):** downgrade → routing →
-  caching → batch → committed capacity last, each discounting only
-  what earlier levers left, so lever savings sum exactly to total
-  savings. Routing assumes 70% of chat/classification requests are
-  easy enough for a tier-1 model, 40% for summarisation/RAG/code,
-  0% for agentic or must-stay-frontier lines. Caching uses published
-  cache-read rates (write cost excluded as amortised); batch uses
-  published batch discounts (OpenAI's Batch API is a published 50%,
-  re-verified 2026-12-26); where a provider publishes no cache/batch
-  rate that
-  traffic earns $0 from the lever. DeepSeek is priced at a
-  peak/off-peak blend (~1.208x off-peak). Meterline's flat 20%
-  committed discount is shown as its own line, not folded into
-  optimised spend, so self-serve savings stay separate from
-  Meterline-dependent savings.
-- **No email wall, honest fallbacks (Day 5):** results come first;
-  the lead form appears after them and adapts to the answer (call
-  offer when savings are large, price-drop alerts when already
-  efficient). Every backend degrades honestly with zero config —
-  in-memory leads, stateless share tokens and no email are stated
-  in the API/UI, never
-  silently faked — while production is one env-var set away
-  (Supabase + Resend). Shared reports structurally cannot contain
-  lead data.
-- **AI intake proposes, human disposes (Day 4):** extracted lines
-  wait in a review state with inferred fields badged; costs calculate
-  only after the user applies them. Every AI failure falls back to
-  the manual form. Cheapest tier-1 model for extraction, hard
-  $5/day cap reserved before each call.
-- **Design:** professional, restrained UI — white/near-black, one teal
-  accent, tabular numbers, no gradients, stock imagery or decorative
-  clutter. A cost tool asking for trust should look like it can be
-  audited.
+1. **Next.js + TypeScript in one deployable, over a separate
+   frontend/backend.** Server routes keep the LLM, storage and email
+   keys off the client, `next/og` generates per-report share images,
+   and types stop the pricing/tier catalogue silently rotting — a
+   missing cache rate is a compile error, not a wrong savings
+   figure. The cost is framework lock-in, accepted for a six-day
+   build. Together AI fills the open-weight slot with its current
+   serverless lineup (Kimi K3, Kimi K3.1 Pro, GLM-5.3-Flash).
+2. **Show both provider options, not only the cheapest.** Results
+   present (a) the cheapest responsible model overall and (b) the
+   cheapest responsible model within the user's current provider,
+   with tier, monthly cost and the savings given up by staying.
+   Switching providers has real migration cost (keys, SDK, prompt
+   re-validation, billing), so recommending only the cross-provider
+   winner would overstate achievable savings. The name (ModelMeter,
+   over BillTrim/TokenTally), the quality tiers (classification/
+   summarisation may use tier 1, chat/code/RAG need tier 2, agentic
+   tier 3; "must stay frontier" forces tier 3, "cheapest that
+   works" drops one tier, floor 1) and the restrained professional
+   design were my calls for the same reason: trust.
+3. **Conservative lever math over bigger headline savings.** Levers
+   apply in order — downgrade, routing, caching, batch, Meterline
+   committed capacity last — each discounting only the remainder, so
+   lever savings sum exactly to total savings (tested). Routing
+   assumes 70% of chat/classification requests are easy, 40% for
+   summarisation/RAG/code, 0% for agentic/must-stay-frontier;
+   caching/batch use published rates only (OpenAI Batch API 50%,
+   re-verified 2026-12-26) and earn $0 where no rate is published;
+   DeepSeek is priced at a peak/off-peak blend. Meterline's flat
+   20% is its own line, separate from self-serve savings, and under
+   $50/month the tool says "already efficient" instead of inventing
+   numbers.
+4. **AI proposes, the human disposes — and AI never does math.**
+   The LLM is used only to turn a plain-English description into
+   structured lines, schema-validated in code, shown for review
+   with inferred fields badged; costs calculate only after the user
+   applies them, and every AI failure falls back to the manual
+   form. Cheapest tier-1 extraction model, hard $5/day cap reserved
+   before each call. The cost engine and recommendations are
+   deterministic code, so every number can be audited and tested.
+5. **Zero-config degradation over requiring production services.**
+   With no environment variables the app still runs — manual form,
+   in-memory leads, stateless `v1_` share tokens that resolve on any
+   serverless instance (an in-memory id 404s across instances,
+   found live on Day 6), email reported as unconfigured — and the
+   API/UI state which backend is in use rather than faking it. The
+   trade-off is honest limits (leads need Supabase for real
+   persistence; rate-limit state is per-instance) in exchange for a
+   reviewer being able to run everything without keys, with
+   production one env-var set away (Supabase + Resend). No email
+   wall either way: full results come before any lead ask.

@@ -66,6 +66,7 @@ Rules:
 - For every field the user did not state or that you estimated, add its name to inferredFields. Fields the user stated explicitly must NOT be listed.
 - Sensible defaults when unstated (all marked inferred): avgInputTokens 1000, avgOutputTokens 300, repeatedPrefixShare 0.5, batchableShare 0, qualityRequirement "good-enough".
 - label is a short human name for the workload, e.g. "Support chatbot".
+- If the text does not describe an LLM workload at all (no model, volume, task or usage signal), return {"lines":[]} instead of inventing one.
 - No markdown, no commentary, JSON only.
 ```
 
@@ -95,3 +96,32 @@ and those can wait overnight.
 - **No math in the prompt:** "you never calculate costs" plus
   temperature 0 keeps the model on extraction, the one job it is
   better at than a form.
+
+## What I tried that didn't work
+
+- **Trusting "JSON only" in the prompt.** A model can still reply
+  with prose ("Sure! Here is your workload:") or wrap valid JSON in
+  a Markdown code fence. The parser now tolerates a code fence but
+  rejects prose outright, and schema validation — not the prompt —
+  is the contract; anything invalid falls back to the manual form.
+- **Assuming every OpenAI-compatible provider accepts the same
+  parameters.** JSON mode (`response_format: json_object`) and
+  `reasoning_effort: "low"` are rejected by some providers/models
+  (a Gemini-shaped 400 is covered in `intake-llm.test.ts`). The
+  first attempt sends both; exactly one retry strips both. Sending
+  neither from the start was worse: reasoning models spend the
+  timeout thinking over an extraction task.
+- **Letting the model name any model / invent fields.** Output
+  naming a model outside the catalogue, an unknown task/quality
+  enum, or a bogus `inferredFields` entry such as `["monthlyCost"]`
+  is rejected in code. Prompt wording alone did not prevent these;
+  validation against the catalogue and known field names did.
+- **A labelled mock as proof the live path works.** `LLM_MOCK=1`
+  proved validation and review UX, but live intake still failed
+  against the real configured model until Day 6 (provider/model
+  switch, ~1.4s on `gemini-3.5-flash-lite`). The mock stays for
+  reviewers without a key; it is not evidence about production.
+- **Calculating immediately from extracted lines.** Silent guesses
+  destroy trust in the numbers, so extracted lines wait in a review
+  state with inferred fields badged and costs run only after the
+  user applies them.
