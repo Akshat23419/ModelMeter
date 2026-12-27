@@ -70,7 +70,9 @@ including the exact DeepSeek peak/off-peak blend. Where the AI
 proposed and I disagreed, my call stood — the name, the tiers, both
 provider options and the design direction are all examples. I can
 explain the engine, the lever order and the abuse caps myself,
-which was the standard I held the work to.
+which was the standard I held the work to. The demo video
+narration is also an AI voice reading my script over screen
+captures of the live site.
 
 ## 4. What went wrong, and what would I do differently?
 
