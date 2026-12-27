@@ -15,6 +15,8 @@ import { getReport } from "@/lib/storage";
 
 
 // Blocking route: report data is per-request, never prerendered.
+// src/proxy.ts rejects malformed/tampered ids with a real 404 before
+// this page streams, so bad share links never soft-404 as a 200 shell.
 export const instant = false;
 
 async function loadReport(id: string) {
@@ -35,7 +37,7 @@ export async function generateMetadata({
   const report = await loadReport(id);
   if (!report) return { title: "Report not found — ModelMeter by Meterline" };
   const title = `Saving ${formatUsd(report.summary.monthlySavingsUsd)}/mo on LLM spend — ModelMeter report`;
-  const description = `Current ${formatUsd(report.summary.currentMonthlyCostUsd)}/mo → optimised ${formatUsd(report.summary.optimisedMonthlyCostUsd)}/mo. ${formatUsd(report.summary.annualSavingsUsd)} a year, from downgrade, routing, caching, batch and committed capacity.`;
+  const description = `Current ${formatUsd(report.summary.currentMonthlyCostUsd)}/mo → optimised ${formatUsd(report.summary.optimisedMonthlyCostUsd)}/mo (${formatUsd(report.summary.withCommittedMonthlyCostUsd)}/mo with Meterline committed capacity). ${formatUsd(report.summary.annualSavingsUsd)} a year including committed capacity, from downgrade, routing, caching and batch.`;
   return {
     title,
     description,
@@ -121,7 +123,7 @@ export default async function ReportPage({
                   <th scope="col" className="py-2 pr-4 font-medium">Recommended</th>
                   <th scope="col" className="py-2 pr-4 text-right font-medium">Current</th>
                   <th scope="col" className="py-2 pr-4 text-right font-medium">Optimised</th>
-                  <th scope="col" className="py-2 text-right font-medium">Savings</th>
+                  <th scope="col" className="py-2 text-right font-medium">Savings incl. Meterline</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
